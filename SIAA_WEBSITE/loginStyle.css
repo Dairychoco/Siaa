@@ -1,0 +1,310 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+body {
+    background: linear-gradient(135deg, #dcf4fc 0%, #24c8ff 100%);
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Modal Overlay with Background Dimming and Blur */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    /* Dims the background with a dark translucent overlay and smooth blur */
+    background: rgba(2, 8, 10, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+}
+
+/* Active state makes the dimming layer fully visible */
+.modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Modal Box */
+.modal-container {
+    background: #061317;
+    border: 1px solid rgba(0, 242, 254, 0.2);
+    width: 100%;
+    max-width: 460px;
+    padding: 40px;
+    border-radius: 24px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(0, 242, 254, 0.08);
+    position: relative;
+    transform: translateY(20px);
+    transition: transform 0.3s ease;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.modal-overlay.active .modal-container {
+    transform: translateY(0);
+}
+
+/* Close Button */
+.modal-close {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    background: rgba(255, 255, 255, 0.05);
+    border: none;
+    color: #8aa09b;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    padding-bottom: 2px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.modal-close:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+/* Modal Header */
+.modal-header {
+    margin-bottom: 20px;
+}
+
+.modal-brand {
+    font-size: 14px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #00f2fe 0%, #a8ff78 100%);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.modal-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 8px;
+}
+
+.modal-subtitle {
+    font-size: 14px;
+    color: #8aa09b;
+}
+
+/* Auth Switcher Tabs */
+.auth-tabs {
+    display: flex;
+    background: #030a0d;
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.tab-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    padding: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #8aa09b;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.tab-btn.active {
+    background: linear-gradient(135deg, #00f2fe 0%, #a8ff78 100%);
+    color: #03100c;
+    box-shadow: 0 4px 12px rgba(0, 242, 254, 0.2);
+}
+
+/* Form Elements */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #b8cec7;
+    margin-bottom: 8px;
+}
+
+.form-input {
+    width: 100%;
+    background: #030a0d;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 12px 16px;
+    font-size: 15px;
+    color: #ffffff;
+    border-radius: 12px;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.form-input:focus {
+    border-color: #00f2fe;
+    box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.15);
+}
+
+.form-input::placeholder {
+    color: #4b635c;
+}
+
+/* Hidden elements toggle */
+.hidden-fields {
+    display: none;
+}
+
+.hidden-fields.show {
+    display: block;
+}
+
+/* Password Strength Indicator Styles */
+.password-strength-container {
+    margin-top: 10px;
+}
+
+.strength-bar-track {
+    width: 100%;
+    height: 6px;
+    background: #030a0d;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.strength-bar-fill {
+    height: 100%;
+    width: 0%;
+    transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.strength-text {
+    display: block;
+    font-size: 12px;
+    color: #8aa09b;
+    margin-top: 6px;
+}
+
+/* Requirement Checklist Styles */
+.password-requirements {
+    list-style: none;
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+}
+
+.req-item {
+    font-size: 12px;
+    color: #5d756e;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: color 0.2s ease;
+}
+
+.req-item::before {
+    content: "✕";
+    font-weight: bold;
+    color: #ff5c5c;
+    font-size: 10px;
+}
+
+.req-item.valid {
+    color: #a8ff78;
+}
+
+.req-item.valid::before {
+    content: "✓";
+    color: #a8ff78;
+}
+
+/* Options Row */
+.form-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    font-size: 13px;
+}
+
+.remember-me {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #8aa09b;
+    cursor: pointer;
+}
+
+.remember-me input {
+    accent-color: #00f2fe;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+.forgot-password {
+    color: #00f2fe;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.forgot-password:hover {
+    text-decoration: underline;
+}
+
+/* Submit Button with Gradient */
+.submit-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #00f2fe 0%, #a8ff78 100%);
+    color: #03100c;
+    border: none;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 15px rgba(0, 242, 254, 0.2);
+}
+
+.submit-btn:hover:not(:disabled) {
+    opacity: 0.95;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(168, 255, 120, 0.3);
+}
+
+.submit-btn:disabled {
+    background: #112328;
+    color: #4b635c;
+    cursor: not-allowed;
+    box-shadow: none;
+    opacity: 0.7;
+}
