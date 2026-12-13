@@ -1,0 +1,218 @@
+/* ==========================================================
+   pagesStyle.css - R88 Trading
+   Shared stylesheet for: inventory.php, order.php,
+   notification.php and reports.php
+   (dark green theme copied from homedbStyle.css)
+   ========================================================== */
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
+
+:root {
+  /* original homedb variables */
+  --bg: #061b15;
+  --panel: #0b2a21;
+  --text: #e8f3ee;
+  --muted: #9db5ab;
+  --line: rgba(255, 255, 255, .12);
+  --green: #22c55e;
+  --green-d: #16a34a;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+
+  /* names used inside the 4 pages (inline styles) */
+  --card-bg: var(--panel);
+  --card-border: var(--line);
+  --text-muted: var(--muted);
+  --accent-green: var(--green);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+a { color: var(--green); }
+
+/* ---------- Navigation bar ---------- */
+.navbar {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding: 14px 6vw;
+  background: #04140f;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: .5px;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-icon {
+  display: inline-block;
+  padding: 4px 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--green);
+  border: 2px solid var(--green);
+  border-radius: 4px;
+  transform: rotate(-6deg);
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-links li { list-style: none; }
+
+.nav-links a {
+  display: inline-block;
+  padding: 8px 0;
+  font-size: 15px;
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.nav-links a:hover { color: var(--green); }
+
+.nav-links a.active {
+  color: var(--green);
+  border-bottom-color: var(--green);
+}
+
+/* ---------- Footer ---------- */
+footer {
+  margin-top: 40px;
+  padding: 18px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Page layout ---------- */
+.page-container {
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 44px 24px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-block;
+  padding: 10px 20px;
+  font: 600 14px var(--font-body);
+  text-decoration: none;
+  color: #fff;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.15); }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+
+.btn-primary {
+  color: #04140f;
+  background: var(--green);
+  border-color: var(--green);
+}
+
+/* ---------- Data tables ---------- */
+.data-table-container {
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table th {
+  padding: 14px 18px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: rgba(255, 255, 255, .04);
+}
+
+.data-table td {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:hover td { background: rgba(255, 255, 255, .03); }
+
+/* headings placed inside a table container (reports page) */
+.data-table-container h3 { margin: 0; color: #fff; }
+
+/* ---------- Status badges ---------- */
+.status-badge, .badge {
+  display: inline-block;
+  padding: 3px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-info    { background: #dbeafe; color: #1e40af; }
+.badge-danger  { background: #fee2e2; color: #b91c1c; }
+
+/* ---------- Reports page: responsive card grid ---------- */
+@media (max-width: 1000px) {
+  .page-container > div[style*="grid-template-columns"] {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+@media (max-width: 560px) {
+  .page-container > div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+  .page-title { font-size: 32px; }
+  .navbar { flex-wrap: wrap; gap: 14px; }
+  .nav-links { flex-wrap: wrap; gap: 18px; margin: 0; }
+}

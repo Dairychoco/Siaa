@@ -1,0 +1,110 @@
+/* R88 Trading — landingPage.css (same theme tokens as siaahome.css) */
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&display=swap");
+
+:root {
+  --font-display: "Playfair Display", Georgia, serif;
+  --bg: #eef3ef;
+  --ink: #10201a;
+  --green: #22c58b;
+  --green-deep: #12805c;
+  --muted: #6b7280;
+  --line: #d5e0d9;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, "Segoe UI", Arial, sans-serif; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+/* Header */
+header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 28px; height: 64px; padding: 0 60px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.logo img { display: block; height: 46px; width: auto; }
+nav { display: flex; gap: 28px; height: 100%; }
+nav a { display: flex; align-items: center; height: 100%; font-size: 14px; border-bottom: 2px solid transparent; }
+nav a:hover { color: var(--green-deep); border-color: var(--green); }
+.right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+
+/* Buttons */
+.btn { display: inline-block; padding: 14px 30px; font-size: 14px; border-radius: 30px; text-align: center; transition: .2s; }
+.right .btn { padding: 10px 22px; }
+.btn.p { background: var(--green); color: #06281c; }
+.btn.p:hover { filter: brightness(1.1); }
+.btn.s { color: #fff; border: 1px solid #fff; }
+.btn.s:hover { background: #ffffff22; }
+.btn.ghost { color: var(--green-deep); border: 1.5px solid var(--green-deep); }
+.btn.ghost:hover { background: var(--green-deep); color: #fff; }
+
+/* Hero (taller so the bigger slides fit) */
+.hero { position: relative; display: flex; align-items: center; min-height: 580px; overflow: hidden;
+  background: radial-gradient(circle at 82% 18%, rgba(34,197,139,.28) 0, transparent 42%), radial-gradient(circle at 62% 95%, rgba(42,160,189,.30) 0, transparent 40%), #0b1512; }
+.hero::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.14) 1px, transparent 1px); background-size: 26px 26px; -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 70%); mask-image: linear-gradient(90deg, transparent 30%, #000 70%); }
+.dark { position: relative; z-index: 2; width: min(52%, 780px); min-width: 560px; padding: 56px 0 56px 215px; }
+.eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--green); }
+h1 { max-width: 600px; margin: 18px 0 22px; font-family: var(--font-display); font-weight: 700; font-size: 54px; line-height: 1.1; color: #fff; }
+h1 span { color: var(--green); }
+.lead { max-width: 470px; margin: 0 0 28px; font-size: 15px; line-height: 1.7; color: #fff; }
+
+/* Safety net: any paragraph in the hero text is white even without class="lead".
+   The eyebrow keeps its green color. */
+.hero .dark p { color: #fff; }
+.hero .dark .eyebrow { color: var(--green); }
+.hero .dark { text-shadow: 0 2px 14px rgba(0,0,0,.65); pointer-events: none; }  /* clicks on empty text area reach the slideshow */
+.hero .dark a { pointer-events: auto; }
+
+.btns { display: flex; flex-wrap: wrap; gap: 14px; }
+
+/* Slideshow: one slide at a time, filling the whole green area. landing.js sets data-pos (0 = showing). */
+.cards { position: absolute; z-index: 1; inset: 0; overflow: hidden; }
+.slide { position: absolute; inset: 0; margin: 0; overflow: hidden; background: #0f546a; cursor: pointer; transition: transform .8s cubic-bezier(.65,0,.35,1); }
+.slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.slide figcaption { position: absolute; inset: auto 0 0 0; padding: 80px 16px 40px; font-family: var(--font-display); font-weight: 700; font-size: 26px; color: #fff; text-align: center; background: linear-gradient(transparent, rgba(6,20,15,.85)); }
+/* data-pos is set by landing.js: 0 = showing, 1 = waiting on the right, 2 = off to the left */
+.slide[data-pos="0"] { z-index: 2; transform: translateX(0); }
+.slide[data-pos="1"] { z-index: 0; transform: translateX(100%); }
+.slide[data-pos="2"] { z-index: 1; transform: translateX(-100%); }
+
+/* Features */
+.features { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 1300px; margin: 0 auto; padding: 40px 0; }
+.feat { padding: 0 0 0 40px; border-left: 1px solid var(--line); }
+.feat:first-child { border-left: 0; }
+.feat h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 17px; }
+.feat p { max-width: 240px; margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.ic { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 18px; border-radius: 50%; }
+.ic svg { width: 34px; height: 34px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Products */
+.products { max-width: 1100px; margin: 0 auto; padding: 30px 24px 60px; }
+.products h2, .cta h2 { margin: 0 0 8px; font-family: var(--font-display); font-size: 34px; }
+.sub { margin: 0 0 28px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.tile { display: flex; align-items: flex-end; height: 220px; padding: 20px; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: #fff; border-radius: 26px; transition: transform .2s; }
+.tile:hover { transform: translateY(-6px); }
+.t1 { background: linear-gradient(transparent 40%, rgba(6,20,15,.8)), url("pictureSiaa2.jpg") center / cover; }
+.t2 { background: linear-gradient(transparent 40%, rgba(6,20,15,.8)), url("pictureSiaa.jpg") center / cover; }
+.t3 { background: linear-gradient(transparent 40%, rgba(6,20,15,.8)), url("pictureSiaa3.jpg") center / cover; }
+
+/* CTA */
+.cta { padding: 64px 24px; text-align: center; color: #fff; background: radial-gradient(circle at 80% 20%, rgba(34,197,139,.3) 0, transparent 45%), #0b1512; }
+.cta p { margin: 0 0 24px; }
+
+footer { padding: 14px; font-size: 11px; text-align: center; color: #555; border-top: 1px solid var(--line); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Mobile */
+@media (max-width: 900px) {
+  header { padding: 0 20px; gap: 12px; }
+  nav { display: none; }
+  .dark { width: 100%; min-width: 0; padding: 40px 24px; }
+  h1 { font-size: 38px; }
+  .hero { flex-direction: column; align-items: stretch; min-height: 0; }
+  .cards { position: relative; inset: auto; height: 340px; }
+  .dark { padding-bottom: 20px; }
+  .features { grid-template-columns: 1fr 1fr; gap: 30px; padding: 30px 20px; }
+  .feat { padding: 0; border: 0; }
+  .grid { grid-template-columns: 1fr; }
+  .tile { height: 140px; }
+}
