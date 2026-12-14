@@ -58,6 +58,7 @@ $navItems = [
     </nav>
 
     <div class="adm-nav-right">
+        <a href="r88_profile.php" class="adm-btn alt">Profile</a>
         <a href="landingpage.php" class="adm-btn alt">View Site</a>
         <form method="post" action="logout.php" class="adm-logout">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
