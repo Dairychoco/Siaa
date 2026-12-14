@@ -141,6 +141,7 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="landingPage.css?v=<?= filemtime(__DIR__ . '/landingPage.css') ?>">
 <link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
+<link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
 </head>
 <body>
 
@@ -152,6 +153,8 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
     <a href="#highlights">Overview</a>
     <a href="<?= landingEsc($productsUrl) ?>">Products</a>
     <a href="<?= landingEsc($projectsUrl) ?>">Projects</a>
+    <a href="r88_about.php">About</a>
+    <a href="r88_contact.php">Contact</a>
     <?php if ($loggedIn): ?>
       <a href="<?= landingEsc($orderUrl) ?>">Orders</a>
     <?php else: ?>
@@ -348,9 +351,7 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
   </section>
 </main>
 
-<footer class="site-footer">
-  R88 Trading <span>·</span> Better Stock Control. Faster Operations. Happier Customers.
-</footer>
+<?php require __DIR__ . '/site_footer.php'; ?>
 
 <?php require __DIR__ . '/auth_modal.php'; ?>
 </body>

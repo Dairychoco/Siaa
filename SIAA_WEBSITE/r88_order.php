@@ -165,6 +165,7 @@ foreach ($orderCategories as $category => $groups) {
 <link rel="stylesheet" href="order.css">
 <link rel="stylesheet" href="profile-menu.css">
 <link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
+<link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
 </head>
 <body>
 
@@ -176,6 +177,8 @@ foreach ($orderCategories as $category => $groups) {
     <a href="r88_home.php">Home</a>
     <a href="r88_products.php">Products</a>
     <a href="r88_projects.php">Projects</a>
+    <a href="r88_about.php">About</a>
+    <a href="r88_contact.php">Contact</a>
     <a class="active" href="r88_order.php">Orders</a>
   </nav>
   <?php require __DIR__ . '/r88_header_actions.php'; ?>
@@ -277,7 +280,7 @@ foreach ($orderCategories as $category => $groups) {
 <?php if ($loggedIn): ?>
 <script src="order.js"></script>
 <?php endif; ?>
-<footer><?= e($siteName) ?> <span>·</span> Construction materials made easier to source.</footer>
+<?php require __DIR__ . '/site_footer.php'; ?>
 <?php require __DIR__ . '/auth_modal.php'; ?>
 </body>
 </html>

@@ -14,6 +14,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
 <link rel="stylesheet" href="r88_home.css">
 <link rel="stylesheet" href="profile-menu.css">
 <link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
+<link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
 </head>
 <body>
 
@@ -25,6 +26,8 @@ require_once __DIR__ . '/r88_bootstrap.php';
     <a class="active" href="r88_home.php">Home</a>
     <a href="r88_products.php">Products</a>
     <a href="r88_projects.php">Projects</a>
+    <a href="r88_about.php">About</a>
+    <a href="r88_contact.php">Contact</a>
     <?php if ($loggedIn): ?>
       <a href="r88_order.php">Orders</a>
     <?php else: ?>
@@ -141,9 +144,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
   </section>
 </main>
 
-<footer class="site-footer">
-  <?= e($siteName) ?> <span>·</span> Construction materials made easier to source.
-</footer>
+<?php require __DIR__ . '/site_footer.php'; ?>
 
 <?php require __DIR__ . '/auth_modal.php'; ?>
 </body>
