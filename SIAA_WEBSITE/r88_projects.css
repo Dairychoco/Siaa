@@ -741,25 +741,44 @@ button {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .site-header {
-    padding: 0 16px;
-    gap: 14px;
+    height: auto;
+    min-height: 0;
+    flex-wrap: wrap;
+    padding: 10px 16px 0;
+    gap: 8px 12px;
   }
 
   .site-header .brand img {
-    width: 135px;
-    height: 44px;
+    width: 128px;
+    height: 40px;
   }
 
   .site-header .site-nav {
-    gap: 14px;
+    order: 3;
+    width: calc(100% + 32px);
+    margin: 4px -16px 0;
+    padding: 0 16px;
+    height: 44px;
+    gap: 18px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-top: 1px solid #efede7;
+    scrollbar-width: none;
+  }
+
+  .site-header .site-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .site-header .site-nav a {
+    height: 44px;
     font-size: 12px;
   }
+}
 
+@media (max-width: 760px) {
   .projects-grid {
     grid-template-columns: 1fr;
   }
