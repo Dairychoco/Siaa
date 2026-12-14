@@ -301,9 +301,9 @@ foreach ($orderCategories as $category => $groups) {
   </section>
 
   <?php if ($orderDone !== ''): ?>
-    <div class="notice success" role="status">
-      <strong>Order received!</strong> Your order number is <strong><?= e($orderDone) ?></strong>. Our team will contact you to confirm delivery.
-    </div>
+    <script>
+      window.R88_NEW_ORDER_NO = <?= json_encode($orderDone, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    </script>
   <?php endif; ?>
 
   <?php if ($orderErrors): ?>

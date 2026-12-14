@@ -32,11 +32,53 @@
     const notifBadge = document.getElementById('custNotifBadge');
     const notifBody = document.getElementById('custNotifBody');
     const markReadBtn = document.getElementById('markCustNotifRead');
+    const bellPop = document.getElementById('bellMessengerPop');
 
     const STATUS_STEPS = ['Order Received', 'Processing', 'To Receive', 'Completed'];
     let lastTrigger = null;
     let currentOrderFilter = 'All';
     let latestAccountData = null;
+    let knownOrderStatuses = null;
+    let bellPopTimer = null;
+
+    function hideBellPopup() {
+      if (!bellPop) return;
+      bellPop.classList.remove('show');
+      setTimeout(() => {
+        if (!bellPop.classList.contains('show')) bellPop.hidden = true;
+      }, 220);
+    }
+
+    function showBellPopup(opts) {
+      if (!bellPop) return;
+      const title = esc(opts.title || 'Order Update');
+      const msgHtml = opts.msgHtml || esc(opts.msg || '');
+      const actionLabel = esc(opts.actionLabel || 'Track Order');
+      bellPop.innerHTML =
+        '<div class="bmp-row">' +
+          '<div class="bmp-ic" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>' +
+          '</div>' +
+          '<div class="bmp-content">' +
+            '<div class="bmp-top">' +
+              '<span class="bmp-title">' + title + '</span>' +
+              '<button type="button" class="bmp-close" data-bmp-close="1" aria-label="Dismiss notification">&times;</button>' +
+            '</div>' +
+            '<p class="bmp-msg">' + msgHtml + '</p>' +
+            '<div class="bmp-actions">' +
+              '<span class="bmp-time">Just now</span>' +
+              '<button type="button" class="bmp-btn" data-bmp-track="1">' + actionLabel + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      bellPop.hidden = false;
+      requestAnimationFrame(() => bellPop.classList.add('show'));
+      clearTimeout(bellPopTimer);
+      bellPopTimer = setTimeout(hideBellPopup, opts.duration || 10000);
+    }
+
+    window.r88ShowBellPopup = showBellPopup;
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -280,6 +322,29 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.ok) {
+          // Detect live status changes made by admin and pop up a Messenger-style alert beside the bell
+          const incomingOrders = data.orders || [];
+          if (knownOrderStatuses !== null) {
+            for (let i = 0; i < incomingOrders.length; i++) {
+              const o = incomingOrders[i];
+              const prev = knownOrderStatuses[o.orderID];
+              const next = normalizeStatus(o.status);
+              if (prev && prev !== next) {
+                showBellPopup({
+                  title: 'Order Status Updated',
+                  msgHtml: 'Order <strong>' + esc(o.orderID) + '</strong> is now <strong>' + esc(next) + '</strong>.',
+                  actionLabel: 'View Order',
+                  duration: 9000,
+                });
+                break;
+              }
+            }
+          }
+          knownOrderStatuses = {};
+          incomingOrders.forEach((o) => {
+            knownOrderStatuses[o.orderID] = normalizeStatus(o.status);
+          });
+
           latestAccountData = data;
           renderProfileData(data);
           renderNotifs(data);
@@ -371,6 +436,19 @@
         e.preventDefault();
         closeNotifModal();
         setTimeout(() => openProfile(null, 'orders', 'All'), 160);
+        return;
+      }
+
+      if (e.target.closest('[data-bmp-close]')) {
+        e.preventDefault();
+        hideBellPopup();
+        return;
+      }
+
+      if (e.target.closest('[data-bmp-track]')) {
+        e.preventDefault();
+        hideBellPopup();
+        openProfile(null, 'orders', 'All');
       }
     });
 
@@ -433,6 +511,26 @@
 
     fetchLiveAccountData();
     setInterval(fetchLiveAccountData, 6000);
+
+    // Show Messenger-style confirmation bubble right under the notification bell after placing an order
+    if (window.R88_NEW_ORDER_NO) {
+      const ordNo = String(window.R88_NEW_ORDER_NO);
+      setTimeout(() => {
+        showBellPopup({
+          title: 'Order Received!',
+          msgHtml: 'Your order number is <strong>' + esc(ordNo) + '</strong>. Our team will contact you to confirm delivery.',
+          actionLabel: 'Track Order',
+          duration: 12000,
+        });
+      }, 260);
+      if (window.history && window.history.replaceState) {
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('ordered');
+          window.history.replaceState({}, '', u.pathname + u.search + u.hash);
+        } catch (e) {}
+      }
+    }
   }
 
   if (document.readyState === 'loading') {

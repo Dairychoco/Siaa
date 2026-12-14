@@ -32,17 +32,20 @@
     <?php if (!empty($isAdmin)): ?>
       <a class="auth-header-btn admin-dash" href="homedb.php">Dashboard</a>
     <?php endif; ?>
-    <button
-      type="button"
-      class="notif-bell-btn"
-      id="custNotifBtn"
-      data-notif-open="1"
-      aria-label="Order notifications"
-      title="Notifications &amp; Order Tracking"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>
-      <span class="notif-bell-badge" id="custNotifBadge" hidden>0</span>
-    </button>
+    <div class="notif-bell-wrap">
+      <button
+        type="button"
+        class="notif-bell-btn"
+        id="custNotifBtn"
+        data-notif-open="1"
+        aria-label="Order notifications"
+        title="Notifications &amp; Order Tracking"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>
+        <span class="notif-bell-badge" id="custNotifBadge" hidden>0</span>
+      </button>
+      <div class="bell-messenger-pop" id="bellMessengerPop" role="status" aria-live="polite" hidden></div>
+    </div>
     <?php require __DIR__ . '/profile_menu.php'; ?>
     <form class="logout-form" method="post" action="logout.php">
       <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf'] ?? '') ?>">
