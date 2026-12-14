@@ -85,13 +85,9 @@ $navItems = [
 
     <div class="adm-nav-right">
         <link rel="stylesheet" href="profile-menu.css?v=<?= (int) @filemtime(__DIR__ . '/profile-menu.css') ?>">
+        <a href="landingpage.php" class="adm-btn alt">View Site</a>
         <?php if (!empty($_SESSION['user_id'])): ?>
             <?php require __DIR__ . '/profile_menu.php'; ?>
         <?php endif; ?>
-        <a href="landingpage.php" class="adm-btn alt">View Site</a>
-        <form method="post" action="logout.php" class="adm-logout">
-            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
-            <button type="submit" class="adm-btn dark">Logout</button>
-        </form>
     </div>
 </header>

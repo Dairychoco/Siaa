@@ -140,6 +140,7 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="landingPage.css?v=<?= filemtime(__DIR__ . '/landingPage.css') ?>">
+<link rel="stylesheet" href="profile-menu.css?v=<?= filemtime(__DIR__ . '/profile-menu.css') ?>">
 <link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 <link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
 </head>
@@ -161,22 +162,19 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
       <a href="<?= landingEsc($orderUrl) ?>" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
     <?php endif; ?>
   </nav>
+  <?php
+    if ($loggedIn):
+      if (!function_exists('e')) {
+          function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+      }
+      require __DIR__ . '/r88_header_actions.php';
+    else:
+  ?>
   <div class="header-actions">
-    <?php if ($loggedIn): ?>
-      <?php if ($isAdmin): ?>
-        <a class="btn header-admin" href="homedb.php">Dashboard</a>
-      <?php else: ?>
-        <a class="btn header-ghost" href="r88_home.php">Home</a>
-      <?php endif; ?>
-      <form class="logout-form" method="post" action="logout.php">
-        <input type="hidden" name="csrf" value="<?= landingEsc($_SESSION['csrf']) ?>">
-        <button class="logout-btn" type="submit">Log Out</button>
-      </form>
-    <?php else: ?>
-      <button type="button" class="btn header-ghost" id="loginBtn" data-auth-open="login">Log In</button>
-      <button type="button" class="btn header-primary" id="registerBtn" data-auth-open="register">Create Account</button>
-    <?php endif; ?>
+    <button type="button" class="btn header-ghost" id="loginBtn" data-auth-open="login">Log In</button>
+    <button type="button" class="btn header-primary" id="registerBtn" data-auth-open="register">Create Account</button>
   </div>
+  <?php endif; ?>
 </header>
 
 <main class="home-page">

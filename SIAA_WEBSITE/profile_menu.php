@@ -158,7 +158,7 @@ $ttStatuses = [
         My Orders
         <span class="pm-tab-badge" id="pmOrdersTabBadge" <?= $pmActiveCount > 0 ? '' : 'hidden' ?>><?= $pmActiveCount ?></span>
       </button>
-      <button type="button" class="pm-tab" data-pm-tab="security" role="tab" aria-selected="false">Security</button>
+      <button type="button" class="pm-tab" data-pm-tab="settings" role="tab" aria-selected="false">Settings</button>
     </div>
 
     <!-- OVERVIEW TAB -->
@@ -210,13 +210,47 @@ $ttStatuses = [
         </div>
       </div>
 
+      <!-- Account Menu: Dashboard (Admin), Settings, Support, Help -->
+      <div class="pm-section">
+        <div class="pm-section-head">
+          <h3>Account &amp; Support</h3>
+        </div>
+        <div class="pm-menu-grid">
+          <?php if ($pmIsAdmin): ?>
+            <a class="pm-menu-item is-gold" href="homedb.php">
+              <span class="pm-menu-ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              </span>
+              <span><strong>Admin Dashboard</strong><small>Manage orders &amp; stock</small></span>
+            </a>
+          <?php endif; ?>
+
+          <button type="button" class="pm-menu-item" data-pm-open-settings="1">
+            <span class="pm-menu-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+            </span>
+            <span><strong>Settings</strong><small>Password &amp; privacy</small></span>
+          </button>
+
+          <a class="pm-menu-item" href="<?= $pmIsAdmin ? 'notification.php#inquiries' : 'r88_contact.php' ?>">
+            <span class="pm-menu-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            </span>
+            <span><strong>Support</strong><small><?= $pmIsAdmin ? 'Customer inquiries' : 'Email or SMS us' ?></small></span>
+          </a>
+
+          <button type="button" class="pm-menu-item" data-pm-open-help="faq">
+            <span class="pm-menu-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            <span><strong>Help &amp; FAQs</strong><small>Ordering &amp; delivery guide</small></span>
+          </button>
+        </div>
+      </div>
+
       <div class="pm-quick-links">
         <button type="button" class="pm-btn primary" data-open-orders-filter="All">Track My Orders</button>
-        <?php if ($pmIsAdmin): ?>
-          <a class="pm-btn alt" href="homedb.php">Admin Dashboard ↗</a>
-        <?php else: ?>
-          <a class="pm-btn alt" href="r88_order.php">Place New Order ↗</a>
-        <?php endif; ?>
+        <a class="pm-btn alt" href="r88_order.php">Place New Order ↗</a>
       </div>
     </div>
 
@@ -289,25 +323,47 @@ $ttStatuses = [
       </div>
     </div>
 
-    <!-- SECURITY TAB -->
-    <div class="pm-panel" data-pm-panel="security" hidden>
-      <div class="pm-alert" id="pmPwFeedback" role="status" hidden></div>
-      <form id="pmPasswordForm" method="post" action="r88_profile.php">
+    <!-- SETTINGS TAB (Password, Account Info, Privacy & Help) -->
+    <div class="pm-panel" data-pm-panel="settings" hidden>
+      <div class="pm-section">
+        <div class="pm-section-head">
+          <h3>Change Password</h3>
+        </div>
+        <div class="pm-alert" id="pmPwFeedback" role="status" hidden></div>
+        <form id="pmPasswordForm" method="post" action="r88_profile.php">
+          <input type="hidden" name="csrf" value="<?= $pmEsc($pmCsrf) ?>">
+          <input type="hidden" name="action" value="change_password">
+          <div class="pm-field">
+            <label for="pmCurPw">Current Password</label>
+            <input type="password" id="pmCurPw" name="current_password" autocomplete="current-password" required>
+          </div>
+          <div class="pm-field">
+            <label for="pmNewPw">New Password</label>
+            <input type="password" id="pmNewPw" name="new_password" autocomplete="new-password" placeholder="8+ chars, upper, lower, number &amp; symbol" required>
+          </div>
+          <div class="pm-field">
+            <label for="pmConPw">Confirm New Password</label>
+            <input type="password" id="pmConPw" name="confirm_password" autocomplete="new-password" required>
+          </div>
+          <button type="submit" class="pm-btn primary full" id="pmPwSubmit">Update Password</button>
+        </form>
+      </div>
+
+      <div class="pm-settings-links">
+        <button type="button" class="pm-btn alt" data-pm-open-help="privacy">Privacy Policy</button>
+        <button type="button" class="pm-btn alt" data-pm-open-help="faq">Help &amp; FAQs</button>
+        <a class="pm-btn alt" href="<?= $pmIsAdmin ? 'notification.php#inquiries' : 'r88_contact.php' ?>">Contact Support</a>
+      </div>
+    </div>
+
+    <!-- Profile Modal Footer: Logout (Both Admin & Customers) -->
+    <div class="pm-modal-footer">
+      <form method="post" action="logout.php" class="pm-logout-form">
         <input type="hidden" name="csrf" value="<?= $pmEsc($pmCsrf) ?>">
-        <input type="hidden" name="action" value="change_password">
-        <div class="pm-field">
-          <label for="pmCurPw">Current Password</label>
-          <input type="password" id="pmCurPw" name="current_password" autocomplete="current-password" required>
-        </div>
-        <div class="pm-field">
-          <label for="pmNewPw">New Password</label>
-          <input type="password" id="pmNewPw" name="new_password" autocomplete="new-password" placeholder="8+ chars, upper, lower, number &amp; symbol" required>
-        </div>
-        <div class="pm-field">
-          <label for="pmConPw">Confirm New Password</label>
-          <input type="password" id="pmConPw" name="confirm_password" autocomplete="new-password" required>
-        </div>
-        <button type="submit" class="pm-btn primary full" id="pmPwSubmit">Update Password</button>
+        <button type="submit" class="pm-logout-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Log Out
+        </button>
       </form>
     </div>
   </div>

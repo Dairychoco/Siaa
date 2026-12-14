@@ -914,6 +914,137 @@
   margin-top: 14px;
 }
 
+/* Account & Support Menu Grid inside Profile */
+.pm-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pm-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e5e2da;
+  border-radius: 4px;
+  background: #faf9f6;
+  color: #171b1e;
+  text-decoration: none;
+  text-align: left;
+  font-family: "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, transform 0.14s;
+}
+
+.pm-menu-item:hover {
+  border-color: #d6a34d;
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.pm-menu-item.is-gold {
+  border-color: #d6a34d;
+  background: #fbf5e9;
+}
+
+.pm-menu-item.is-gold:hover {
+  background: #f6ead2;
+}
+
+.pm-menu-ic {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  background: #171b1e;
+  color: #edc77f;
+  display: grid;
+  place-items: center;
+}
+
+.pm-menu-ic svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pm-menu-item strong {
+  display: block;
+  font: 700 12px/1.25 "Manrope", sans-serif;
+  color: #171b1e;
+}
+
+.pm-menu-item small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: #687178;
+}
+
+.pm-settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #eceae4;
+}
+
+.pm-settings-links .pm-btn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+
+.pm-modal-footer {
+  padding: 12px 20px 16px;
+  border-top: 1px solid #eceae4;
+  background: #faf9f6;
+}
+
+.pm-logout-form {
+  margin: 0;
+}
+
+.pm-logout-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #f0c6c6;
+  border-radius: 3px;
+  background: #fdecec;
+  color: #b42318;
+  font: 700 12px "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+.pm-logout-btn:hover {
+  background: #b42318;
+  border-color: #b42318;
+  color: #ffffff;
+}
+
+.pm-logout-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .pm-btn {
   display: inline-flex;
   align-items: center;

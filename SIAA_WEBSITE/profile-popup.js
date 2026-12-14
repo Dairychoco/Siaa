@@ -464,6 +464,24 @@
         return;
       }
 
+      if (e.target.closest('[data-pm-open-settings]')) {
+        e.preventDefault();
+        switchTab('settings');
+        return;
+      }
+
+      const helpTrig = e.target.closest('[data-pm-open-help]');
+      if (helpTrig) {
+        e.preventDefault();
+        const mode = helpTrig.getAttribute('data-pm-open-help') || 'faq';
+        closeProfile();
+        setTimeout(() => {
+          const trigger = document.querySelector('[data-info-open="' + mode + '"]');
+          if (trigger) trigger.click();
+        }, 180);
+        return;
+      }
+
       if (e.target.closest('[data-bmp-track]')) {
         e.preventDefault();
         hideBellPopup();
