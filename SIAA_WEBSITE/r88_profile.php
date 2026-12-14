@@ -22,7 +22,8 @@ $joinedTs     = $joinedRaw !== '' ? strtotime($joinedRaw) : false;
 $joinedLabel  = $joinedTs ? date('M j, Y', $joinedTs) : '—';
 $initial      = strtoupper(substr(trim($profileEmail), 0, 1) ?: 'U');
 
-// Handle Change Password POST
+// Handle Change Password POST (supports AJAX JSON from profile popup + standard POST)
+$isAjax = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
 $pwFlash = null;
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'change_password') {
     $currentPw = (string)($_POST['current_password'] ?? '');
@@ -56,6 +57,14 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         } catch (PDOException $e) {
             $pwFlash = ['type' => 'err', 'msg' => 'Unable to update password right now.'];
         }
+    }
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok'  => ($pwFlash['type'] ?? '') === 'ok',
+            'msg' => $pwFlash['msg'] ?? 'Unable to update password.',
+        ]);
+        exit;
     }
     $_SESSION['profile_flash'] = $pwFlash;
     header('Location: r88_profile.php');
