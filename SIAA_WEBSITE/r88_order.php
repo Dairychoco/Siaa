@@ -197,6 +197,37 @@ foreach ($orderCategories as $category => $groups) {
     </div>
   </div>
 
+  <section class="order-steps" aria-label="How to order">
+    <div class="order-step">
+      <span class="step-num">01</span>
+      <div>
+        <strong>Sign In to Your Account</strong>
+        <small>Sign in or create an account to reserve live warehouse stock.</small>
+      </div>
+    </div>
+    <div class="order-step">
+      <span class="step-num">02</span>
+      <div>
+        <strong>Pick a Material Category</strong>
+        <small>Select Glass, Aluminum, or Roof from the tabs below.</small>
+      </div>
+    </div>
+    <div class="order-step">
+      <span class="step-num">03</span>
+      <div>
+        <strong>Choose Size &amp; Quantity</strong>
+        <small>Pick your exact specification and enter the units needed.</small>
+      </div>
+    </div>
+    <div class="order-step">
+      <span class="step-num">04</span>
+      <div>
+        <strong>Review &amp; Submit</strong>
+        <small>Check your Selected Items, add notes, and get your Order ID.</small>
+      </div>
+    </div>
+  </section>
+
   <?php if ($orderDone !== ''): ?>
     <div class="notice success">Order received! Your order number is <strong><?= e($orderDone) ?></strong>.</div>
   <?php endif; ?>

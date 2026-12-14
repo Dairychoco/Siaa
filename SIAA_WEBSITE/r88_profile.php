@@ -1,24 +1,302 @@
 <?php
 $requireAuth = true;
 require_once __DIR__ . '/r88_bootstrap.php';
-$profileName = trim((string) ($_SESSION['user_name'] ?? $_SESSION['name'] ?? $_SESSION['username'] ?? 'Customer'));
-$profileEmail = trim((string) ($_SESSION['email'] ?? $_SESSION['user_email'] ?? $_SESSION['userEmail'] ?? 'Not added yet'));
+
+$userId = (int)($_SESSION['user_id'] ?? 0);
+$userRecord = null;
+if ($pdo && $userId > 0) {
+    try {
+        $stmt = $pdo->prepare("SELECT id, email, role, created_at FROM users WHERE id = ?");
+        $stmt->execute([$userId]);
+        $userRecord = $stmt->fetch();
+    } catch (PDOException $e) {
+        $userRecord = null;
+    }
+}
+
+$profileEmail = (string)($userRecord['email'] ?? $_SESSION['email'] ?? '');
+$profileRole  = (string)($userRecord['role'] ?? ($isAdmin ? 'admin' : 'user'));
+$isAdminUser  = ($profileRole === 'admin');
+$joinedRaw    = (string)($userRecord['created_at'] ?? '');
+$joinedTs     = $joinedRaw !== '' ? strtotime($joinedRaw) : false;
+$joinedLabel  = $joinedTs ? date('M j, Y', $joinedTs) : '—';
+$initial      = strtoupper(substr(trim($profileEmail), 0, 1) ?: 'U');
+
+// Handle Change Password POST
+$pwFlash = null;
+if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'change_password') {
+    $currentPw = (string)($_POST['current_password'] ?? '');
+    $newPw     = (string)($_POST['new_password'] ?? '');
+    $confirmPw = (string)($_POST['confirm_password'] ?? '');
+
+    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        $pwFlash = ['type' => 'err', 'msg' => 'Session expired. Please refresh and try again.'];
+    } elseif ($newPw !== $confirmPw) {
+        $pwFlash = ['type' => 'err', 'msg' => 'New password and confirmation do not match.'];
+    } elseif (
+        strlen($newPw) < 8
+        || !preg_match('/[A-Z]/', $newPw)
+        || !preg_match('/[a-z]/', $newPw)
+        || !preg_match('/[0-9]/', $newPw)
+        || !preg_match('/[^A-Za-z0-9]/', $newPw)
+    ) {
+        $pwFlash = ['type' => 'err', 'msg' => 'New password must be 8+ characters with uppercase, lowercase, a number, and a special character.'];
+    } else {
+        try {
+            $stmt = $pdo->prepare("SELECT password_hash FROM users WHERE id = ?");
+            $stmt->execute([$userId]);
+            $hash = (string)($stmt->fetchColumn() ?: '');
+            if ($hash === '' || !password_verify($currentPw, $hash)) {
+                $pwFlash = ['type' => 'err', 'msg' => 'Current password is incorrect.'];
+            } else {
+                $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+                    ->execute([password_hash($newPw, PASSWORD_DEFAULT), $userId]);
+                $pwFlash = ['type' => 'ok', 'msg' => 'Your password has been updated.'];
+            }
+        } catch (PDOException $e) {
+            $pwFlash = ['type' => 'err', 'msg' => 'Unable to update password right now.'];
+        }
+    }
+    $_SESSION['profile_flash'] = $pwFlash;
+    header('Location: r88_profile.php');
+    exit;
+}
+
+$pwFlash = $_SESSION['profile_flash'] ?? null;
+unset($_SESSION['profile_flash']);
+
+// Load user's own orders & inquiries
+$myOrders = [];
+$myTotalUnits = 0;
+$myInquiries = [];
+
+if ($pdo && $profileEmail !== '') {
+    try {
+        $oStmt = $pdo->prepare(
+            "SELECT orderID, orderDetails, `date`
+             FROM tbl_orderinfo
+             WHERE LOWER(email) = LOWER(?)
+             ORDER BY id DESC
+             LIMIT 10"
+        );
+        $oStmt->execute([$profileEmail]);
+        $myOrders = $oStmt->fetchAll();
+
+        foreach ($myOrders as $ord) {
+            if (preg_match_all('/^(\d+)\s*x\s+/im', (string)$ord['orderDetails'], $m)) {
+                foreach ($m[1] as $q) {
+                    $myTotalUnits += (int)$q;
+                }
+            }
+        }
+    } catch (PDOException $e) {
+        $myOrders = [];
+    }
+
+    try {
+        $iStmt = $pdo->prepare(
+            "SELECT id, channel, topic, message, created_at
+             FROM tbl_contact_messages
+             WHERE LOWER(contact_value) = LOWER(?)
+             ORDER BY id DESC
+             LIMIT 10"
+        );
+        $iStmt->execute([$profileEmail]);
+        $myInquiries = $iStmt->fetchAll();
+    } catch (PDOException $e) {
+        $myInquiries = [];
+    }
+}
 ?>
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($siteName) ?> · Profile</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="profile.css"><link rel="stylesheet" href="profile-menu.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171b1e">
+<title><?= e($siteName) ?> · My Profile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="profile.css?v=<?= filemtime(__DIR__ . '/profile.css') ?>">
+<link rel="stylesheet" href="profile-menu.css">
+<link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
+<link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
 </head>
 <body>
+
 <header class="site-header">
-  <a class="brand" href="r88_home.php"><img src="logo.png" alt="<?= e($siteName) ?>"></a>
-  <nav class="site-nav" aria-label="Main navigation"><a href="r88_home.php">Home</a><a href="r88_products.php">Products</a><a href="r88_order.php">Orders</a></nav>
-  <?php require __DIR__ . '/profile_menu.php'; ?>
-  <form class="logout-form" method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf'] ?? '') ?>"><button class="logout-btn" type="submit">Logout</button></form>
+  <a class="brand" href="r88_home.php" aria-label="<?= e($siteName) ?> home">
+    <img src="logo.png" alt="<?= e($siteName) ?>">
+  </a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="r88_home.php">Home</a>
+    <a href="r88_products.php">Products</a>
+    <a href="r88_projects.php">Projects</a>
+    <a href="r88_about.php">About</a>
+    <a href="r88_contact.php">Contact</a>
+    <a href="r88_order.php">Orders</a>
+  </nav>
+  <?php require __DIR__ . '/r88_header_actions.php'; ?>
 </header>
-<main class="profile-shell"><span class="eyebrow">Your R88 Trading account</span><h1>Profile</h1><p class="intro">Your account email is used automatically when you place an order.</p><section class="profile-card"><div class="profile-avatar"><?= e(strtoupper(substr($profileName, 0, 1))) ?></div><div class="profile-details"><div><span class="field-label">Name</span><strong><?= e($profileName) ?></strong></div><div><span class="field-label">Email</span><strong><?= e($profileEmail) ?></strong></div><div><span class="field-label">Account</span><strong>Customer</strong></div></div></section><a class="profile-order" href="r88_order.php">Go to order page</a></main><footer><?= e($siteName) ?> <span>·</span> Construction materials made easier to source.</footer>
-</body></html>
+
+<main class="profile-shell">
+  <section class="profile-banner">
+    <div class="profile-id-wrap">
+      <div class="profile-avatar" aria-hidden="true"><?= e($initial) ?></div>
+      <div>
+        <span class="profile-eyebrow">R88 TRADING ACCOUNT</span>
+        <h1><?= e($profileEmail) ?></h1>
+        <div class="profile-meta">
+          <span class="role-pill <?= $isAdminUser ? 'admin' : 'user' ?>"><?= $isAdminUser ? 'Administrator' : 'Customer' ?></span>
+          <span>Account #<?= $userId ?></span>
+          <span>&middot;</span>
+          <span>Member since <?= e($joinedLabel) ?></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="profile-actions">
+      <?php if ($isAdminUser): ?>
+        <a class="btn primary" href="homedb.php">Admin Dashboard ↗</a>
+        <a class="btn ghost" href="notification.php#inquiries">View Inquiries</a>
+      <?php else: ?>
+        <a class="btn primary" href="r88_order.php">Place an Order ↗</a>
+        <a class="btn ghost" href="r88_contact.php">Contact Support</a>
+      <?php endif; ?>
+    </div>
+  </section>
+
+  <section class="profile-stats" aria-label="Account summary">
+    <div class="p-stat">
+      <span>Orders Placed</span>
+      <b><?= count($myOrders) ?></b>
+      <small>Linked to your account email</small>
+    </div>
+    <div class="p-stat">
+      <span>Units Ordered</span>
+      <b><?= number_format($myTotalUnits) ?></b>
+      <small>Total material units requested</small>
+    </div>
+    <div class="p-stat">
+      <span>Inquiries Sent</span>
+      <b><?= count($myInquiries) ?></b>
+      <small>Messages sent via Contact Us</small>
+    </div>
+  </section>
+
+  <div class="profile-grid">
+    <div class="profile-stack">
+      <!-- My Recent Orders -->
+      <section class="p-card">
+        <div class="p-card-head">
+          <h2>My Recent Orders</h2>
+          <a class="p-card-link" href="r88_order.php">New Order ↗</a>
+        </div>
+        <?php if (!$myOrders): ?>
+          <div class="p-empty">You haven't placed any orders with this email yet.</div>
+        <?php else: ?>
+          <div class="p-table-wrap">
+            <table class="p-table">
+              <thead>
+                <tr><th>Order ID</th><th>Summary</th><th>Date</th></tr>
+              </thead>
+              <tbody>
+              <?php foreach ($myOrders as $ord):
+                  $ts = !empty($ord['date']) ? strtotime((string)$ord['date']) : false;
+                  $d  = $ts ? date('M j, Y', $ts) : (string)($ord['date'] ?? '');
+                  $lines = preg_split('/\r?\n/', trim((string)$ord['orderDetails']));
+                  $preview = $lines ? $lines[0] : '';
+                  $extra = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
+              ?>
+                <tr>
+                  <td><span class="p-badge"><?= e((string)$ord['orderID']) ?></span></td>
+                  <td><?= e($preview . $extra) ?></td>
+                  <td style="white-space:nowrap;"><?= e($d) ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </section>
+
+      <!-- My Inquiries -->
+      <section class="p-card">
+        <div class="p-card-head">
+          <h2>My Sent Inquiries</h2>
+          <a class="p-card-link" href="r88_contact.php">Send Message ↗</a>
+        </div>
+        <?php if (!$myInquiries): ?>
+          <div class="p-empty">No inquiries sent from this email yet.</div>
+        <?php else: ?>
+          <div class="p-table-wrap">
+            <table class="p-table">
+              <thead>
+                <tr><th>Reference</th><th>Topic &amp; Message</th><th>Date</th></tr>
+              </thead>
+              <tbody>
+              <?php foreach ($myInquiries as $inq):
+                  $ref = sprintf('INQ-%04d', (int)$inq['id']);
+                  $ts  = !empty($inq['created_at']) ? strtotime((string)$inq['created_at']) : false;
+                  $d   = $ts ? date('M j, Y', $ts) : (string)$inq['created_at'];
+              ?>
+                <tr>
+                  <td style="white-space:nowrap;">
+                    <span class="p-badge <?= ($inq['channel'] ?? 'email') === 'sms' ? 'sms' : '' ?>"><?= e($ref) ?></span>
+                  </td>
+                  <td>
+                    <strong><?= e((string)$inq['topic']) ?></strong>
+                    <span class="p-sub"><?= e(mb_strimwidth((string)$inq['message'], 0, 110, '…')) ?></span>
+                  </td>
+                  <td style="white-space:nowrap;"><?= e($d) ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </section>
+    </div>
+
+    <!-- Account Security (Change Password) -->
+    <section class="p-card">
+      <div class="p-card-head">
+        <h2>Account Security</h2>
+      </div>
+      <div class="p-card-body">
+        <p class="p-hint">Update your password regularly. Passwords must be at least 8 characters and include uppercase, lowercase, a number, and a special character.</p>
+
+        <?php if ($pwFlash): ?>
+          <div class="p-flash <?= e($pwFlash['type']) ?>" role="alert"><?= e($pwFlash['msg']) ?></div>
+        <?php endif; ?>
+
+        <form method="post" action="r88_profile.php">
+          <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+          <input type="hidden" name="action" value="change_password">
+
+          <div class="p-field">
+            <label for="currentPassword">Current Password</label>
+            <input type="password" id="currentPassword" name="current_password" autocomplete="current-password" required>
+          </div>
+
+          <div class="p-field">
+            <label for="newPassword">New Password</label>
+            <input type="password" id="newPassword" name="new_password" autocomplete="new-password" required>
+          </div>
+
+          <div class="p-field">
+            <label for="confirmPassword">Confirm New Password</label>
+            <input type="password" id="confirmPassword" name="confirm_password" autocomplete="new-password" required>
+          </div>
+
+          <button type="submit" class="btn primary" style="width:100%;">Update Password</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</main>
+
+<?php require __DIR__ . '/site_footer.php'; ?>
+</body>
+</html>
