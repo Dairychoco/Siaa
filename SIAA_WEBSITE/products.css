@@ -41,12 +41,13 @@ a {
   height: 78px;
   display: flex;
   align-items: center;
-  gap: 42px;
+  gap: 28px;
   padding: 0 clamp(20px, 5.5vw, 88px);
   background: #ffffff;
   border-bottom: 1px solid #eceae4;
-  position: relative;
-  z-index: 10;
+  position: sticky;
+  top: 0;
+  z-index: 20;
   font-family: "DM Sans", sans-serif;
 }
 
@@ -67,7 +68,7 @@ a {
 .site-header .site-nav {
   display: flex;
   align-items: center;
-  gap: 34px;
+  gap: 24px;
   height: 78px;
   margin: 0;
   padding: 0;

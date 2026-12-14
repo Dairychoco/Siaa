@@ -52,10 +52,11 @@ a {
   top: 0;
   z-index: 900;
   min-height: 78px;
+  height: 78px;
   display: flex;
   align-items: center;
-  gap: 32px;
-  padding: 0 clamp(20px, 5vw, 72px);
+  gap: 20px;
+  padding: 0 clamp(20px, 4.5vw, 64px);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid #eceae4;
@@ -90,8 +91,8 @@ a {
   height: 78px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px;
+  gap: 7px;
+  padding: 0 11px;
   position: relative;
   color: #687077;
   font-size: 13px;
