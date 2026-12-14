@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Manila');
 // Shared Email-Based Profile Avatar Button + In-Page Profile Popup Modal
 // Works on both storefront pages (via r88_header_actions.php) and admin pages (via adm_nav.php)
 if (session_status() === PHP_SESSION_NONE) {
@@ -137,7 +138,7 @@ $pmCsrf      = (string)($_SESSION['csrf'] ?? '');
               <li>
                 <span class="pm-badge"><?= $pmEsc($o['orderID']) ?></span>
                 <span class="pm-item-text"><?= $pmEsc($first) ?></span>
-                <span class="pm-item-date"><?= $pmEsc($dt) ?></span>
+                <span class="pm-item-date" data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= $pmEsc($dt) ?></span>
               </li>
             <?php endforeach; ?>
           </ul>
@@ -161,7 +162,7 @@ $pmCsrf      = (string)($_SESSION['csrf'] ?? '');
               <li>
                 <span class="pm-badge neutral"><?= $pmEsc($ref) ?></span>
                 <span class="pm-item-text"><?= $pmEsc($iq['topic']) ?></span>
-                <span class="pm-item-date"><?= $pmEsc($dt) ?></span>
+                <span class="pm-item-date" data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= $pmEsc($dt) ?></span>
               </li>
             <?php endforeach; ?>
           </ul>

@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Manila');
 $pageTitle = "Notifications & Inquiries";
 $activePage = "notifications";
 
@@ -129,6 +130,7 @@ if ($pdo) {
         $stmt->execute([date('Y-m-d', strtotime('-' . NOTIF_ORDER_DAYS . ' days'))]);
 
         foreach ($stmt->fetchAll() as $o) {
+            $ordTs = !empty($o['date']) ? (int)strtotime((string)$o['date']) : 0;
             $notifications[] = [
                 'key'      => 'order:' . (int) $o['id'],
                 'type'     => 'success',
@@ -138,6 +140,7 @@ if ($pdo) {
                 'message'  => (string) $o['orderName'] . ' placed order ' . (string) $o['orderID']
                               . ': ' . shorten((string) $o['orderDetails'], 120),
                 'time'     => timeAgo((string) $o['date']),
+                'ts'       => $ordTs,
                 'link'     => 'order.php',
             ];
         }
@@ -286,7 +289,11 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
                                 <strong><?= notifEsc($inq['topic']) ?></strong>
                                 <span class="adm-sub" style="white-space:pre-line;"><?= notifEsc($inq['message']) ?></span>
                             </td>
-                            <td class="adm-count adm-nowrap"><?= notifEsc(timeAgo((string)$inq['created_at'])) ?></td>
+                            <td class="adm-count adm-nowrap" title="<?= notifEsc((string)$inq['created_at']) ?>">
+                                <?php $inqTs = !empty($inq['created_at']) ? (int)strtotime((string)$inq['created_at']) : 0; ?>
+                                <strong data-live-ts="<?= $inqTs ?>"><?= notifEsc(timeAgo((string)$inq['created_at'])) ?></strong>
+                                <span class="adm-sub"><?= $inqTs ? notifEsc(date('M j, Y · g:i A', $inqTs)) : '' ?></span>
+                            </td>
                             <td class="adm-nowrap">
                                 <div class="adm-actions">
                                     <?php if ($ch === 'email'): ?>
@@ -347,7 +354,13 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
                             <?php if ($note['unread']): ?><span class="adm-new">&#9679; NEW</span><?php endif; ?>
                             <span class="adm-sub"><?= notifEsc($note['message']) ?></span>
                         </td>
-                        <td class="adm-count adm-nowrap"><?= notifEsc($note['time']) ?></td>
+                        <td class="adm-count adm-nowrap">
+                            <?php if (!empty($note['ts'])): ?>
+                                <strong data-live-ts="<?= (int)$note['ts'] ?>"><?= notifEsc($note['time']) ?></strong>
+                            <?php else: ?>
+                                <?= notifEsc($note['time']) ?>
+                            <?php endif; ?>
+                        </td>
                         <td><a href="<?= notifEsc($note['link']) ?>" class="adm-btn alt sm">View</a></td>
                     </tr>
                     <?php endforeach; ?>

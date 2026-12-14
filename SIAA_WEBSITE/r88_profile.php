@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Manila');
 $requireAuth = true;
 require_once __DIR__ . '/r88_bootstrap.php';
 
@@ -221,7 +222,7 @@ if ($pdo && $profileEmail !== '') {
                 <tr>
                   <td><span class="p-badge"><?= e((string)$ord['orderID']) ?></span></td>
                   <td><?= e($preview . $extra) ?></td>
-                  <td style="white-space:nowrap;"><?= e($d) ?></td>
+                  <td style="white-space:nowrap;" data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= e($d) ?></td>
                 </tr>
               <?php endforeach; ?>
               </tbody>
@@ -258,7 +259,7 @@ if ($pdo && $profileEmail !== '') {
                     <strong><?= e((string)$inq['topic']) ?></strong>
                     <span class="p-sub"><?= e(mb_strimwidth((string)$inq['message'], 0, 110, '…')) ?></span>
                   </td>
-                  <td style="white-space:nowrap;"><?= e($d) ?></td>
+                  <td style="white-space:nowrap;" data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= e($d) ?></td>
                 </tr>
               <?php endforeach; ?>
               </tbody>

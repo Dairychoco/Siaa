@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Manila');
 $pageTitle  = "Customer Orders";
 $activePage = "orders";
 
@@ -52,8 +53,29 @@ function parseOrderDetails(string $raw): array {
 }
 
 // ------------------------------------------------------------
-// Actions (Delete order record)
+// Actions (Update order tracking status / Delete order record)
 // ------------------------------------------------------------
+$allowedStatuses = ['Order Received', 'Processing', 'Ready for Delivery', 'Completed'];
+
+if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status') {
+    $flash = ['type' => 'err', 'msg' => 'Invalid request. Please try again.'];
+    if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        $updId  = (int)($_POST['id'] ?? 0);
+        $status = trim((string)($_POST['orderStatus'] ?? 'Order Received'));
+        if ($updId > 0 && in_array($status, $allowedStatuses, true)) {
+            try {
+                $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ? WHERE id = ?")->execute([$status, $updId]);
+                $flash = ['type' => 'ok', 'msg' => "Order status updated to '{$status}'."];
+            } catch (PDOException $e) {
+                $flash = ['type' => 'err', 'msg' => 'Unable to update order status right now.'];
+            }
+        }
+    }
+    $_SESSION['order_flash'] = $flash;
+    header("Location: order.php");
+    exit;
+}
+
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_order') {
     $flash = ['type' => 'err', 'msg' => 'Invalid request. Please try again.'];
     if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
@@ -91,7 +113,7 @@ $monthPrefix = date('Y-m');
 if ($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT id, orderID, orderName, email, orderDetails, `date`
+            "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus
              FROM tbl_orderinfo
              ORDER BY id DESC"
         )->fetchAll();
@@ -207,8 +229,9 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                             <th>Order ID</th>
                             <th>Customer</th>
                             <th>Ordered Items</th>
+                            <th>Status</th>
                             <th>Units</th>
-                            <th>Date</th>
+                            <th>Placed</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -257,9 +280,25 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                                 <?php endif; ?>
                             </td>
                             <td class="adm-nowrap">
+                                <?php $curStatus = trim((string)($ord['orderStatus'] ?? 'Order Received')) ?: 'Order Received'; ?>
+                                <form method="post" action="order.php" style="margin:0;">
+                                    <input type="hidden" name="csrf" value="<?= ordEsc($_SESSION['csrf']) ?>">
+                                    <input type="hidden" name="action" value="update_status">
+                                    <input type="hidden" name="id" value="<?= (int)$ord['id'] ?>">
+                                    <select name="orderStatus" onchange="this.form.submit()" aria-label="Order status for <?= ordEsc($ord['orderID']) ?>" style="padding:6px 9px;font-size:12px;">
+                                        <?php foreach ($allowedStatuses as $stOpt): ?>
+                                            <option value="<?= ordEsc($stOpt) ?>"<?= $curStatus === $stOpt ? ' selected' : '' ?>><?= ordEsc($stOpt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </form>
+                            </td>
+                            <td class="adm-nowrap">
                                 <strong><?= (int)$parsed['units'] ?></strong>
                             </td>
-                            <td class="adm-nowrap"><?= ordEsc($fmtDate) ?></td>
+                            <td class="adm-nowrap" title="<?= ordEsc($fmtDate) ?>">
+                                <strong data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= ordEsc($fmtDate) ?></strong>
+                                <span class="adm-sub"><?= ordEsc($fmtDate) ?></span>
+                            </td>
                             <td class="adm-nowrap">
                                 <div class="adm-actions">
                                     <form method="post" action="order.php" onsubmit="return confirm('Delete order <?= ordEsc($ord['orderID']) ?>?');">
