@@ -16,15 +16,24 @@ function ordEsc($s): string {
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 }
 
+function normalizeOrderStatus(string $raw): string {
+    $s = trim($raw);
+    if ($s === 'Ready for Delivery' || $s === 'To Receive') return 'To Receive';
+    if ($s === 'Processing') return 'Processing';
+    if ($s === 'Completed') return 'Completed';
+    return 'Order Received';
+}
+
 /**
- * Parse raw orderDetails text into structured item lines, total units, and optional customer note.
+ * Parse raw orderDetails text into structured item lines, total units, and SEPARATED customer metadata
+ * (Contact, Delivery Address, Payment, Remarks) so every detail is easy to identify.
  */
 function parseOrderDetails(string $raw): array {
     $raw = str_replace(["\r\n", "\r"], "\n", trim($raw));
-    $notes = '';
+    $notesRaw = '';
     if (preg_match('/\n*Notes:\s*(.*)$/is', $raw, $m)) {
-        $notes = trim($m[1]);
-        $raw   = trim(substr($raw, 0, -strlen($m[0])));
+        $notesRaw = trim($m[1]);
+        $raw      = trim(substr($raw, 0, -strlen($m[0])));
     }
 
     $items = [];
@@ -32,46 +41,94 @@ function parseOrderDetails(string $raw): array {
     foreach (preg_split('/\n+/', $raw) as $line) {
         $line = trim($line);
         if ($line === '') continue;
-        if (preg_match('/^(\d+)\s*x\s*(.+?)(?:\s*\(SKU\s+([^)]+)\))?$/i', $line, $lm)) {
+        if (preg_match('/^(\d+)\s*x\s*(.+?)(?:\s*\(SKU\s+([^)]+)\))?(?:\s*@\s*PHP\s*([0-9,]+\.\d{2}))?$/i', $line, $lm)) {
             $qty = (int)$lm[1];
             $units += $qty;
             $items[] = [
-                'qty'  => $qty,
-                'name' => trim($lm[2]),
-                'sku'  => isset($lm[3]) ? trim($lm[3]) : '',
+                'qty'   => $qty,
+                'name'  => trim($lm[2]),
+                'sku'   => isset($lm[3]) ? trim($lm[3]) : '',
+                'price' => isset($lm[4]) ? trim($lm[4]) : '',
             ];
         } else {
             $items[] = [
-                'qty'  => 0,
-                'name' => $line,
-                'sku'  => '',
+                'qty'   => 0,
+                'name'  => $line,
+                'sku'   => '',
+                'price' => '',
             ];
         }
     }
 
-    return ['items' => $items, 'units' => $units, 'notes' => $notes];
+    // Separate structured pipe-delimited notes
+    $meta = [
+        'contact' => '',
+        'address' => '',
+        'remarks' => '',
+        'other'   => [],
+    ];
+    if ($notesRaw !== '') {
+        $parts = array_map('trim', explode('|', $notesRaw));
+        foreach ($parts as $p) {
+            if ($p === '') continue;
+            if (stripos($p, 'Estimated Total:') === 0 || stripos($p, 'Payment:') === 0) {
+                continue; // Displayed cleanly in the dedicated Total & Payment column
+            } elseif (stripos($p, 'Contact:') === 0) {
+                $meta['contact'] = trim(substr($p, 8));
+            } elseif (stripos($p, 'Address:') === 0) {
+                $meta['address'] = trim(substr($p, 8));
+            } elseif (stripos($p, 'Remarks:') === 0) {
+                $meta['remarks'] = trim(substr($p, 8));
+            } else {
+                $meta['other'][] = $p;
+            }
+        }
+    }
+
+    return [
+        'items'   => $items,
+        'units'   => $units,
+        'contact' => $meta['contact'],
+        'address' => $meta['address'],
+        'remarks' => trim($meta['remarks'] . ($meta['other'] ? ' ' . implode(' · ', $meta['other']) : '')),
+    ];
 }
 
 // ------------------------------------------------------------
 // Actions (Update order tracking status / Delete order record)
 // ------------------------------------------------------------
-$allowedStatuses = ['Order Received', 'Processing', 'Ready for Delivery', 'Completed'];
+$allowedStatuses = [
+    'Order Received' => 'To Confirm',
+    'Processing'     => 'Processing',
+    'To Receive'     => 'To Receive',
+    'Completed'      => 'Completed',
+];
+
+$isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
 
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status') {
-    $flash = ['type' => 'err', 'msg' => 'Invalid request. Please try again.'];
+    $ok = false;
+    $msg = 'Invalid request. Please try again.';
+    $status = normalizeOrderStatus((string)($_POST['orderStatus'] ?? 'Order Received'));
     if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
-        $updId  = (int)($_POST['id'] ?? 0);
-        $status = trim((string)($_POST['orderStatus'] ?? 'Order Received'));
-        if ($updId > 0 && in_array($status, $allowedStatuses, true)) {
+        $updId = (int)($_POST['id'] ?? 0);
+        if ($updId > 0 && array_key_exists($status, $allowedStatuses)) {
             try {
-                $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ?, statusUpdatedAt = NOW() WHERE id = ?")->execute([$status, $updId]);
-                $flash = ['type' => 'ok', 'msg' => "Order status updated to '{$status}'."];
+                $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ?, statusUpdatedAt = NOW() WHERE id = ?")
+                    ->execute([$status, $updId]);
+                $ok  = true;
+                $msg = "Order status updated to '{$allowedStatuses[$status]}' — customer notified.";
             } catch (PDOException $e) {
-                $flash = ['type' => 'err', 'msg' => 'Unable to update order status right now.'];
+                $msg = 'Unable to update order status right now.';
             }
         }
     }
-    $_SESSION['order_flash'] = $flash;
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => $ok, 'msg' => $msg, 'status' => $status, 'label' => $allowedStatuses[$status] ?? $status]);
+        exit;
+    }
+    $_SESSION['order_flash'] = ['type' => $ok ? 'ok' : 'err', 'msg' => $msg];
     header("Location: order.php");
     exit;
 }
@@ -110,6 +167,12 @@ $totalRevenue = 0.0;
 $thisMonthCount = 0;
 $uniqueEmails = [];
 $monthPrefix = date('Y-m');
+$statusCounts = [
+    'Order Received' => 0,
+    'Processing'     => 0,
+    'To Receive'     => 0,
+    'Completed'      => 0,
+];
 
 if ($pdo) {
     try {
@@ -122,6 +185,9 @@ if ($pdo) {
         foreach ($rows as $row) {
             $parsed = parseOrderDetails((string)($row['orderDetails'] ?? ''));
             $row['parsed'] = $parsed;
+            $row['normStatus'] = normalizeOrderStatus((string)($row['orderStatus'] ?? 'Order Received'));
+            $statusCounts[$row['normStatus']]++;
+
             $totalUnits += $parsed['units'];
             $totalRevenue += (float)($row['orderTotal'] ?? 0);
 
@@ -167,13 +233,15 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
         <div>
             <span class="adm-kicker"><span class="adm-kicker-line"></span> R88 TRADING / ORDER MANAGEMENT</span>
             <h1>Customer Orders</h1>
-            <p>Review incoming material orders, inspect item quantities, and manage order records.</p>
+            <p>Update order status to automatically notify customers and sync their live order tracker.</p>
         </div>
         <div class="adm-top-actions">
             <a href="inventory.php" class="adm-btn alt">Manage Inventory</a>
             <a href="reports.php" class="adm-btn">View Reports</a>
         </div>
     </div>
+
+    <div class="adm-flash ok" id="liveOrderToast" role="status" style="display:none;"></div>
 
     <?php if ($flash): ?>
         <div class="adm-flash <?= ordEsc($flash['type']) ?>" role="alert"><?= ordEsc($flash['msg']) ?></div>
@@ -210,15 +278,29 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
     <!-- Orders Table -->
     <section class="adm-card">
         <div class="adm-card-h">
-            <h2>Order Records <span class="adm-count" id="orderCount"></span></h2>
+            <div>
+                <h2>Order Records <span class="adm-count" id="orderCount"></span></h2>
+                <p class="adm-card-sub">Items, delivery details, payment, and live fulfillment status are separated below.</p>
+            </div>
             <div class="adm-tools">
-                <input type="search" id="orderSearch" placeholder="Search order ID, customer, item, or SKU..." aria-label="Search orders">
+                <input type="search" id="orderSearch" placeholder="Search order ID, customer, item, SKU, or address..." aria-label="Search orders">
                 <select id="dateFilter" aria-label="Filter by timeframe">
                     <option value="all">All dates</option>
                     <option value="month">This month</option>
                     <option value="30d">Last 30 days</option>
                 </select>
             </div>
+        </div>
+
+        <div class="adm-filter-bar" id="orderStatusTabs" role="tablist" aria-label="Filter orders by status">
+            <button type="button" class="adm-pill active" data-status-filter="all" role="tab" aria-selected="true">
+                All <span data-tab-cnt="all"><?= $totalOrders ?></span>
+            </button>
+            <?php foreach ($allowedStatuses as $stVal => $stLbl): ?>
+                <button type="button" class="adm-pill" data-status-filter="<?= ordEsc($stVal) ?>" role="tab" aria-selected="false">
+                    <?= ordEsc($stLbl) ?> <span data-tab-cnt="<?= ordEsc($stVal) ?>"><?= (int)$statusCounts[$stVal] ?></span>
+                </button>
+            <?php endforeach; ?>
         </div>
 
         <div class="adm-table-wrap">
@@ -228,37 +310,49 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                 <table id="ordersTable">
                     <thead>
                         <tr>
-                            <th>Order ID</th>
-                            <th>Customer</th>
+                            <th>Order &amp; Placed</th>
+                            <th>Customer &amp; Delivery</th>
                             <th>Ordered Items</th>
                             <th>Total &amp; Payment</th>
-                            <th>Status</th>
-                            <th>Units</th>
-                            <th>Placed</th>
+                            <th>Fulfillment Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php foreach ($orders as $ord):
-                        $parsed   = $ord['parsed'];
-                        $rawDate  = (string)($ord['date'] ?? '');
-                        $ts       = $rawDate !== '' ? strtotime($rawDate) : false;
-                        $fmtDate  = $ts ? date('M j, Y', $ts) : $rawDate;
-                        $isoDate  = $ts ? date('Y-m-d', $ts) : '';
+                        $parsed     = $ord['parsed'];
+                        $curStatus  = $ord['normStatus'];
+                        $rawDate    = (string)($ord['date'] ?? '');
+                        $ts         = $rawDate !== '' ? strtotime($rawDate) : false;
+                        $fmtDate    = $ts ? date('M j, Y · g:i A', $ts) : $rawDate;
+                        $isoDate    = $ts ? date('Y-m-d', $ts) : '';
+                        $oAmt       = (float)($ord['orderTotal'] ?? 0);
+                        $oPay       = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
                         $searchText = strtolower(
                             ($ord['orderID'] ?? '') . ' ' .
                             ($ord['orderName'] ?? '') . ' ' .
                             ($ord['email'] ?? '') . ' ' .
-                            ($ord['orderDetails'] ?? '')
+                            ($ord['orderDetails'] ?? '') . ' ' .
+                            $oPay . ' ' . $curStatus
                         );
                     ?>
-                        <tr data-search="<?= ordEsc($searchText) ?>" data-date="<?= ordEsc($isoDate) ?>">
+                        <tr data-search="<?= ordEsc($searchText) ?>" data-date="<?= ordEsc($isoDate) ?>" data-status="<?= ordEsc($curStatus) ?>">
                             <td class="adm-nowrap">
                                 <span class="adm-badge admin"><?= ordEsc($ord['orderID']) ?></span>
+                                <div class="adm-order-meta-time" title="<?= ordEsc($fmtDate) ?>">
+                                    <strong data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= ordEsc($fmtDate) ?></strong>
+                                    <span class="adm-sub"><?= ordEsc($fmtDate) ?></span>
+                                </div>
                             </td>
-                            <td>
+                            <td class="adm-customer-cell">
                                 <strong><?= ordEsc($ord['orderName']) ?></strong>
                                 <span class="adm-sub"><?= ordEsc($ord['email']) ?></span>
+                                <?php if ($parsed['contact'] !== ''): ?>
+                                    <div class="adm-meta-line"><span>Phone:</span> <?= ordEsc($parsed['contact']) ?></div>
+                                <?php endif; ?>
+                                <?php if ($parsed['address'] !== ''): ?>
+                                    <div class="adm-meta-line"><span>Address:</span> <?= ordEsc($parsed['address']) ?></div>
+                                <?php endif; ?>
                             </td>
                             <td class="adm-details">
                                 <?php if (!$parsed['items']): ?>
@@ -278,37 +372,27 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                                         <?php endforeach; ?>
                                     </ul>
                                 <?php endif; ?>
-                                <?php if ($parsed['notes'] !== ''): ?>
-                                    <div class="adm-order-note"><strong>Note:</strong> <?= ordEsc($parsed['notes']) ?></div>
+                                <div class="adm-units-sub"><?= (int)$parsed['units'] ?> total unit<?= (int)$parsed['units'] === 1 ? '' : 's' ?></div>
+                                <?php if ($parsed['remarks'] !== ''): ?>
+                                    <div class="adm-order-note"><strong>Remarks:</strong> <?= ordEsc($parsed['remarks']) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="adm-nowrap">
-                                <?php
-                                    $oAmt = (float)($ord['orderTotal'] ?? 0);
-                                    $oPay = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
-                                ?>
-                                <strong><?= $oAmt > 0 ? '&#8369;' . number_format($oAmt, 2) : 'Quote' ?></strong>
-                                <span class="adm-sub"><?= ordEsc($oPay) ?></span>
+                                <strong class="adm-price-val"><?= $oAmt > 0 ? '&#8369;' . number_format($oAmt, 2) : 'Quote' ?></strong>
+                                <span class="adm-pay-tag"><?= ordEsc($oPay) ?></span>
                             </td>
                             <td class="adm-nowrap">
-                                <?php $curStatus = trim((string)($ord['orderStatus'] ?? 'Order Received')) ?: 'Order Received'; ?>
-                                <form method="post" action="order.php" style="margin:0;">
+                                <form method="post" action="order.php" class="adm-status-form" style="margin:0;">
                                     <input type="hidden" name="csrf" value="<?= ordEsc($_SESSION['csrf']) ?>">
                                     <input type="hidden" name="action" value="update_status">
                                     <input type="hidden" name="id" value="<?= (int)$ord['id'] ?>">
-                                    <select name="orderStatus" onchange="this.form.submit()" aria-label="Order status for <?= ordEsc($ord['orderID']) ?>" style="padding:6px 9px;font-size:12px;">
-                                        <?php foreach ($allowedStatuses as $stOpt): ?>
-                                            <option value="<?= ordEsc($stOpt) ?>"<?= $curStatus === $stOpt ? ' selected' : '' ?>><?= ordEsc($stOpt) ?></option>
+                                    <select name="orderStatus" class="adm-status-select" data-order-id="<?= ordEsc($ord['orderID']) ?>" aria-label="Order status for <?= ordEsc($ord['orderID']) ?>">
+                                        <?php foreach ($allowedStatuses as $stVal => $stLbl): ?>
+                                            <option value="<?= ordEsc($stVal) ?>"<?= $curStatus === $stVal ? ' selected' : '' ?>><?= ordEsc($stLbl) ?></option>
                                         <?php endforeach; ?>
                                     </select>
+                                    <span class="adm-status-saved" hidden>Synced</span>
                                 </form>
-                            </td>
-                            <td class="adm-nowrap">
-                                <strong><?= (int)$parsed['units'] ?></strong>
-                            </td>
-                            <td class="adm-nowrap" title="<?= ordEsc($fmtDate) ?>">
-                                <strong data-live-ts="<?= $ts ? (int)$ts : 0 ?>"><?= ordEsc($fmtDate) ?></strong>
-                                <span class="adm-sub"><?= ordEsc($fmtDate) ?></span>
                             </td>
                             <td class="adm-nowrap">
                                 <div class="adm-actions">
@@ -334,43 +418,123 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
 (function () {
     var search = document.getElementById('orderSearch');
     var dateFilter = document.getElementById('dateFilter');
+    var statusTabs = document.querySelectorAll('#orderStatusTabs [data-status-filter]');
     var rows = document.querySelectorAll('#ordersTable tbody tr');
     var countEl = document.getElementById('orderCount');
     var emptyEl = document.getElementById('noOrderRows');
-    if (!search || !rows.length) return;
+    var toastEl = document.getElementById('liveOrderToast');
+    var activeStatus = 'all';
 
-    var now = new Date();
-    var monthPrefix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    var cutoff30 = new Date(now.getTime() - 30 * 86400000);
-
-    function applyFilter() {
-        var term = search.value.trim().toLowerCase();
-        var mode = dateFilter.value;
-        var shown = 0;
-
-        rows.forEach(function (row) {
-            var textOk = !term || (row.dataset.search || '').indexOf(term) !== -1;
-            var d = row.dataset.date || '';
-            var dateOk = true;
-            if (mode === 'month') {
-                dateOk = d.indexOf(monthPrefix) === 0;
-            } else if (mode === '30d') {
-                dateOk = d !== '' && new Date(d + 'T00:00:00') >= cutoff30;
-            }
-
-            var ok = textOk && dateOk;
-            row.style.display = ok ? '' : 'none';
-            if (ok) shown++;
-        });
-
-        if (countEl) countEl.textContent = '(' + shown + ' of ' + rows.length + ')';
-        if (emptyEl) emptyEl.style.display = shown ? 'none' : 'block';
+    function showToast(msg, isErr) {
+        if (!toastEl) return;
+        toastEl.className = 'adm-flash ' + (isErr ? 'err' : 'ok');
+        toastEl.textContent = msg;
+        toastEl.style.display = 'block';
+        clearTimeout(toastEl._t);
+        toastEl._t = setTimeout(function () { toastEl.style.display = 'none'; }, 3500);
     }
 
-    search.addEventListener('input', applyFilter);
-    dateFilter.addEventListener('change', applyFilter);
+    function recalcStatusCounts() {
+        var counts = { all: rows.length, 'Order Received': 0, 'Processing': 0, 'To Receive': 0, 'Completed': 0 };
+        rows.forEach(function (tr) {
+            var st = tr.getAttribute('data-status') || 'Order Received';
+            if (counts[st] !== undefined) counts[st]++;
+        });
+        Object.keys(counts).forEach(function (k) {
+            var sp = document.querySelector('[data-tab-cnt="' + k + '"]');
+            if (sp) sp.textContent = String(counts[k]);
+        });
+    }
+
+    function applyFilter() {
+        var q = search ? search.value.trim().toLowerCase() : '';
+        var mode = dateFilter ? dateFilter.value : 'all';
+        var now = new Date();
+        var monthPrefix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        var cutoff30 = new Date(now.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+
+        var shown = 0;
+        rows.forEach(function (tr) {
+            var hay = tr.getAttribute('data-search') || '';
+            var d = tr.getAttribute('data-date') || '';
+            var st = tr.getAttribute('data-status') || 'Order Received';
+
+            var matchQ = !q || hay.indexOf(q) !== -1;
+            var matchS = activeStatus === 'all' || st === activeStatus;
+            var matchD = true;
+            if (mode === 'month') matchD = d.indexOf(monthPrefix) === 0;
+            else if (mode === '30d') matchD = d >= cutoff30;
+
+            var visible = matchQ && matchS && matchD;
+            tr.style.display = visible ? '' : 'none';
+            if (visible) shown++;
+        });
+
+        if (countEl) {
+            countEl.textContent = shown === rows.length
+                ? '(' + rows.length + ')'
+                : '(' + shown + ' of ' + rows.length + ')';
+        }
+        if (emptyEl) {
+            emptyEl.style.display = shown === 0 ? '' : 'none';
+        }
+    }
+
+    statusTabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            activeStatus = btn.getAttribute('data-status-filter') || 'all';
+            statusTabs.forEach(function (b) {
+                var act = b === btn;
+                b.classList.toggle('active', act);
+                b.setAttribute('aria-selected', String(act));
+            });
+            applyFilter();
+        });
+    });
+
+    if (search) search.addEventListener('input', applyFilter);
+    if (dateFilter) dateFilter.addEventListener('change', applyFilter);
+
+    // Live AJAX order status update (auto-notifies customer immediately)
+    document.querySelectorAll('.adm-status-select').forEach(function (sel) {
+        sel.addEventListener('change', async function () {
+            var form = sel.closest('form');
+            var tr = sel.closest('tr');
+            var savedBadge = form ? form.querySelector('.adm-status-saved') : null;
+            var newStatus = sel.value;
+            sel.disabled = true;
+
+            try {
+                var res = await fetch('order.php', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new FormData(form)
+                });
+                var data = await res.json();
+                if (data && data.ok) {
+                    if (tr) tr.setAttribute('data-status', data.status);
+                    recalcStatusCounts();
+                    applyFilter();
+                    showToast(data.msg, false);
+                    if (savedBadge) {
+                        savedBadge.hidden = false;
+                        setTimeout(function () { savedBadge.hidden = true; }, 2200);
+                    }
+                } else {
+                    showToast((data && data.msg) || 'Unable to update status.', true);
+                }
+            } catch (e) {
+                form.submit();
+            } finally {
+                sel.disabled = false;
+            }
+        });
+    });
+
     applyFilter();
 })();
 </script>
 
-<?php require_once "footer.php"; ?>
+<?php include "footer.php"; ?>
+</body>
+</html>

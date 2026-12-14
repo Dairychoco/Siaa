@@ -274,7 +274,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                 <div class="adm-table-wrap">
                     <table>
                         <thead>
-                            <tr><th>Order ID</th><th>Customer</th><th>Total &amp; Payment</th><th>Placed</th></tr>
+                            <tr><th>Order ID</th><th>Customer</th><th>Status</th><th>Total &amp; Payment</th><th>Placed</th></tr>
                         </thead>
                         <tbody>
                         <?php foreach ($recentOrders as $ord):
@@ -283,12 +283,18 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                             $ordRel  = $ordTs ? formatRelativeTime($ordTs) : $ordFull;
                             $ordVal  = (float)($ord['orderTotal'] ?? 0);
                             $ordPay  = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
+                            $ordStRaw = trim((string)($ord['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+                            $ordStLbl = $ordStRaw === 'Ready for Delivery' ? 'To Receive' : ($ordStRaw === 'Order Received' ? 'To Confirm' : $ordStRaw);
+                            $ordStCls = $ordStRaw === 'Completed' ? 'success' : ($ordStRaw === 'Order Received' ? 'warning' : 'admin');
                         ?>
                             <tr>
                                 <td class="adm-nowrap"><span class="adm-badge admin"><?= adminEsc($ord['orderID']) ?></span></td>
                                 <td>
                                     <strong><?= adminEsc($ord['orderName']) ?></strong>
                                     <span class="adm-sub"><?= adminEsc($ord['email']) ?></span>
+                                </td>
+                                <td class="adm-nowrap">
+                                    <span class="adm-badge <?= $ordStCls ?>"><?= adminEsc($ordStLbl) ?></span>
                                 </td>
                                 <td class="adm-nowrap">
                                     <strong><?= $ordVal > 0 ? '&#8369;' . number_format($ordVal, 2) : 'Quote' ?></strong>
