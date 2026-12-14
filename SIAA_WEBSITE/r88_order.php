@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/r88_bootstrap.php';
 
 if (empty($_SESSION['csrf'])) {
@@ -129,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                         $orderOld['orderName'],
                         $orderOld['email'],
                         $details,
-                        date('Y-m-d'),
+                        date('Y-m-d H:i:s'),
                     ]);
                     $newId   = (int) $pdo->lastInsertId();
                     $orderNo = sprintf('ORD-%04d', $newId);
