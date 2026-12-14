@@ -502,16 +502,21 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
             var tr = sel.closest('tr');
             var savedBadge = form ? form.querySelector('.adm-status-saved') : null;
             var newStatus = sel.value;
+
+            // Build FormData BEFORE disabling the select (disabled fields are excluded from FormData!)
+            var fd = new FormData(form);
+            fd.set('orderStatus', newStatus);
             sel.disabled = true;
 
             try {
                 var res = await fetch('order.php', {
                     method: 'POST',
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                    body: new FormData(form)
+                    body: fd
                 });
                 var data = await res.json();
                 if (data && data.ok) {
+                    sel.value = data.status;
                     if (tr) tr.setAttribute('data-status', data.status);
                     recalcStatusCounts();
                     applyFilter();
@@ -524,7 +529,9 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                     showToast((data && data.msg) || 'Unable to update status.', true);
                 }
             } catch (e) {
+                sel.disabled = false;
                 form.submit();
+                return;
             } finally {
                 sel.disabled = false;
             }
