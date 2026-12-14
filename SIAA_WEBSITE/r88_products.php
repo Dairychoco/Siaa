@@ -5,7 +5,7 @@ $productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => [], 'Stainless
 if ($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT id, itemNumber, itemName, itemDesc, itemCateg, itemQuant
+            "SELECT id, itemNumber, itemName, itemDesc, itemCateg, itemQuant, itemPrice, itemUnit
              FROM tbl_inventoryinfo
              ORDER BY itemCateg, itemName"
         )->fetchAll();
@@ -100,6 +100,16 @@ $swatches = [
         <div class="product-body">
           <h2><?= e($item['itemName']) ?></h2>
           <p class="product-sku">SKU: <?= e($item['itemNumber']) ?></p>
+          <?php
+            $price = (float)($item['itemPrice'] ?? 0);
+            $unit  = trim((string)($item['itemUnit'] ?? ''));
+          ?>
+          <?php if ($price > 0): ?>
+            <p class="product-price">
+              &#8369;<?= number_format($price, 2) ?>
+              <?php if ($unit !== ''): ?><span>/ <?= e($unit) ?></span><?php endif; ?>
+            </p>
+          <?php endif; ?>
           <?php if (!empty($item['itemDesc'])): ?>
             <p class="product-desc"><?= e((string)$item['itemDesc']) ?></p>
           <?php endif; ?>
