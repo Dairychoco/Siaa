@@ -85,7 +85,7 @@ $pmCsrf      = (string)($_SESSION['csrf'] ?? '');
 <?php if (empty($GLOBALS['r88_profile_modal_rendered'])):
     $GLOBALS['r88_profile_modal_rendered'] = true;
 ?>
-<div class="profile-modal-overlay" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalEmail" hidden>
+<div class="profile-modal-overlay" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalEmail" hidden style="display:none;">
   <div class="profile-modal-card">
     <button type="button" class="profile-modal-close" id="closeProfileModal" aria-label="Close profile">&times;</button>
 

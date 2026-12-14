@@ -3,6 +3,11 @@
   const modal = document.getElementById('profileModal');
   if (!modal) return;
 
+  // Move modal to document.body so it is never trapped inside a sticky/flex header
+  if (modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
+
   const closeBtn = document.getElementById('closeProfileModal');
   const tabs = modal.querySelectorAll('[data-pm-tab]');
   const panels = modal.querySelectorAll('[data-pm-panel]');
@@ -14,6 +19,7 @@
   function openProfile(trigger) {
     lastTrigger = trigger || document.activeElement;
     modal.hidden = false;
+    modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => modal.classList.add('active'));
   }
@@ -22,7 +28,10 @@
     modal.classList.remove('active');
     document.body.style.overflow = '';
     setTimeout(() => {
-      if (!modal.classList.contains('active')) modal.hidden = true;
+      if (!modal.classList.contains('active')) {
+        modal.hidden = true;
+        modal.style.display = 'none';
+      }
     }, 220);
     if (lastTrigger && typeof lastTrigger.focus === 'function') {
       lastTrigger.focus();

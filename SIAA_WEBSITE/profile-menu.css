@@ -41,6 +41,12 @@
   object-fit: cover;
 }
 
+.header-auth-actions .profile-avatar-btn,
+.header-auth-actions .auth-header-btn.admin-dash,
+.header-auth-actions .logout-form {
+  margin-left: 0;
+}
+
 .site-header .auth-header-btn.admin-dash + .profile-avatar-btn {
   margin-left: 0;
 }
