@@ -330,7 +330,7 @@ button {
 }
 
 .project-photo-card:hover {
-  transform: scale(1.035);
+  transform: translateY(-4px);
   border-color: var(--gold);
   box-shadow: 0 22px 46px rgba(23, 27, 30, 0.22);
   z-index: 2;
@@ -360,7 +360,7 @@ button {
 }
 
 .project-photo-card:hover .card-slide.is-active {
-  transform: scale(1.08);
+  transform: scale(1.02);
   filter: brightness(1.04);
 }
 
@@ -497,8 +497,20 @@ button {
   position: relative;
   width: 100%;
   height: 100%;
-  background: var(--ink);
+  background: #111518;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  background: #111518;
 }
 
 .modal-slides {
@@ -514,7 +526,9 @@ button {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
+  background: #111518;
   opacity: 0;
   transition: opacity 0.75s ease;
 }

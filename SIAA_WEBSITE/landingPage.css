@@ -51,7 +51,7 @@ button {
   height: 78px;
   display: flex;
   align-items: center;
-  gap: 42px;
+  gap: 28px;
   padding: 0 clamp(20px, 5.5vw, 88px);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(10px);
@@ -79,7 +79,7 @@ button {
 .site-header .site-nav {
   display: flex;
   align-items: center;
-  gap: 34px;
+  gap: 24px;
   height: 78px;
   margin: 0;
   padding: 0;
