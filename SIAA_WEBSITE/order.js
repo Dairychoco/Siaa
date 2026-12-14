@@ -10,11 +10,7 @@ function showOrderCategory(cat) {
     btn.setAttribute('aria-selected', String(isActive));
   });
 
-  const searchWrap = document.getElementById('orderSearchWrap');
   const searchInput = document.getElementById('orderProductSearch');
-  if (searchWrap) {
-    searchWrap.hidden = cat === '__blank__';
-  }
   if (searchInput) {
     searchInput.value = '';
     filterActiveCategory('');
@@ -23,11 +19,16 @@ function showOrderCategory(cat) {
 
 function filterActiveCategory(term) {
   const q = (term || '').trim().toLowerCase();
-  const activePanel = document.querySelector('.order-panel:not([hidden]):not(.order-blank-panel)');
+  const activePanel = document.querySelector('.order-panel:not([hidden])');
   if (!activePanel) return;
 
+  const blankSlot = activePanel.querySelector('.order-card-blank');
+  if (blankSlot) {
+    blankSlot.hidden = q.length > 0;
+  }
+
   let shown = 0;
-  activePanel.querySelectorAll('.order-card').forEach((card) => {
+  activePanel.querySelectorAll('.order-card:not(.order-card-blank)').forEach((card) => {
     const name = card.dataset.productName || '';
     const opts = Array.from(card.querySelectorAll('.size-select option'))
       .map((o) => (o.textContent || '').toLowerCase())

@@ -167,7 +167,7 @@ foreach ($orderCategories as $category => $groups) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="order.css?v=<?= filemtime(__DIR__ . '/order.css') ?>">
-<link rel="stylesheet" href="profile-menu.css">
+<link rel="stylesheet" href="profile-menu.css?v=<?= filemtime(__DIR__ . '/profile-menu.css') ?>">
 <link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 <link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
 </head>
@@ -268,22 +268,26 @@ foreach ($orderCategories as $category => $groups) {
     <div class="order-section-head">
       <div>
         <span class="order-step-label">Products</span>
-        <p class="hint" style="margin:4px 0 0;">Start by selecting a material category below, then choose a size and quantity.</p>
+        <p class="hint" style="margin:4px 0 0;">Choose a material tab below, then select a product size and quantity.</p>
       </div>
-      <div class="order-search-wrap" id="orderSearchWrap" hidden>
+      <div class="order-search-wrap" id="orderSearchWrap">
         <input type="search" id="orderProductSearch" placeholder="Filter products in this category..." aria-label="Filter products">
       </div>
     </div>
 
     <?php if (!$orderable): ?>
       <p class="empty">No products are available to order right now.</p>
-    <?php else: ?>
+    <?php else:
+      $firstCat = '';
+      foreach ($orderCategories as $catKey => $catGroups) {
+          if ($catGroups) { $firstCat = $catKey; break; }
+      }
+    ?>
       <div class="order-tabs" role="tablist" aria-label="Material categories">
-        <button type="button" class="active" data-order-category="__blank__" role="tab" aria-selected="true" onclick="showOrderCategory('__blank__')">
-          Select Material
-        </button>
-        <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue; ?>
-          <button type="button" data-order-category="<?= e($cat) ?>" role="tab" aria-selected="false" onclick="showOrderCategory('<?= e($cat) ?>')">
+        <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue;
+            $isFirst = ($cat === $firstCat);
+        ?>
+          <button type="button" class="<?= $isFirst ? 'active' : '' ?>" data-order-category="<?= e($cat) ?>" role="tab" aria-selected="<?= $isFirst ? 'true' : 'false' ?>" onclick="showOrderCategory('<?= e($cat) ?>')">
             <?= e($cat) ?> <span class="tab-count"><?= count($groups) ?></span>
           </button>
         <?php endforeach; ?>
@@ -291,17 +295,13 @@ foreach ($orderCategories as $category => $groups) {
 
       <div id="orderSelections"></div>
 
-      <!-- 1st Tab: Blank default state so products start at the 2nd tab -->
-      <section class="order-panel order-blank-panel" data-order-panel="__blank__">
-        <div class="order-blank-box">
-          <strong>No material category selected yet</strong>
-          <p>Choose <b>Glass</b>, <b>Aluminum</b>, or <b>Roof</b> above to view available products, sizes, and live stock counts.</p>
-        </div>
-      </section>
-
-      <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue; ?>
-        <section class="order-panel" data-order-panel="<?= e($cat) ?>" hidden>
+      <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue;
+          $isFirst = ($cat === $firstCat);
+      ?>
+        <section class="order-panel" data-order-panel="<?= e($cat) ?>"<?= $isFirst ? '' : ' hidden' ?>>
           <div class="order-grid">
+            <!-- Blank 1st slot so products start at the 2nd position -->
+            <div class="order-card order-card-blank" aria-hidden="true"></div>
             <?php foreach ($groups as $group):
                 $varCount = count($group['variants']);
             ?>
