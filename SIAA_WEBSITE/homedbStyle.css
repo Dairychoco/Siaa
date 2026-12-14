@@ -330,6 +330,116 @@ a {
   color: var(--ink);
 }
 
+.adm-card-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.adm-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 22px;
+  background: var(--white);
+  border-bottom: 1px solid #efede7;
+}
+
+.adm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid #dfddd5;
+  border-radius: 3px;
+  background: #faf9f6;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.adm-pill span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #eceae3;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.adm-pill:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.adm-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--white);
+}
+
+.adm-pill.active span {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.adm-user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.adm-avatar {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.adm-avatar.admin {
+  background: var(--ink);
+  color: var(--gold-light);
+  border: 1px solid rgba(214, 163, 77, 0.45);
+}
+
+.adm-avatar.user {
+  background: #f2f0ea;
+  color: #4d555c;
+  border: 1px solid #e0ded7;
+}
+
+.adm-user-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.adm-you-pill {
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: #fbf2df;
+  border: 1px solid #e7cf9d;
+  color: #8a621c;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 .adm-link {
   color: var(--gold-deep);
   font-size: 12px;

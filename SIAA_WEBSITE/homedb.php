@@ -22,31 +22,15 @@ function adminEsc($s): string {
 }
 
 // ------------------------------------------------------------
-// Actions (handled before any HTML is sent)
+// Actions (Add account)
 // ------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $flash = ['type' => 'err', 'msg' => 'Invalid request. Please try again.'];
 
     if (hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
         $action = $_POST['action'] ?? '';
-        $id     = (int)($_POST['id'] ?? 0);
 
-        if ($action === 'set_role') {
-            $role = ($_POST['role'] ?? '') === 'admin' ? 'admin' : 'user';
-            if ($id === $me) {
-                $flash = ['type' => 'err', 'msg' => "You can't change your own role."];
-            } else {
-                $pdo->prepare("UPDATE users SET role = ? WHERE id = ?")->execute([$role, $id]);
-                $flash = ['type' => 'ok', 'msg' => "Role updated to '$role'."];
-            }
-        } elseif ($action === 'delete') {
-            if ($id === $me) {
-                $flash = ['type' => 'err', 'msg' => "You can't delete your own account."];
-            } else {
-                $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$id]);
-                $flash = ['type' => 'ok', 'msg' => 'User deleted.'];
-            }
-        } elseif ($action === 'add') {
+        if ($action === 'add') {
             $email = trim($_POST['email'] ?? '');
             $pass  = $_POST['password'] ?? '';
             $role  = ($_POST['role'] ?? '') === 'admin' ? 'admin' : 'user';
@@ -69,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $pdo->prepare("INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)")
                         ->execute([$email, password_hash($pass, PASSWORD_DEFAULT), $role]);
-                    $flash = ['type' => 'ok', 'msg' => "User $email added."];
+                    $flash = ['type' => 'ok', 'msg' => "Account $email added."];
                 }
             }
         }
@@ -93,7 +77,30 @@ $stats = $pdo->query(
      FROM users"
 )->fetch();
 
-$users = $pdo->query("SELECT id, email, role, created_at FROM users ORDER BY id ASC")->fetchAll();
+try {
+    $users = $pdo->query(
+        "SELECT u.id, u.email, u.role, u.created_at,
+                COUNT(o.id) AS order_count,
+                MAX(o.date) AS last_order_date
+         FROM users u
+         LEFT JOIN tbl_orderinfo o ON LOWER(o.email) = LOWER(u.email)
+         GROUP BY u.id, u.email, u.role, u.created_at
+         ORDER BY u.created_at DESC, u.id DESC"
+    )->fetchAll();
+} catch (PDOException $e) {
+    $users = $pdo->query(
+        "SELECT id, email, role, created_at, 0 AS order_count, NULL AS last_order_date
+         FROM users
+         ORDER BY created_at DESC, id DESC"
+    )->fetchAll();
+}
+
+$buyersCount = 0;
+foreach ($users as $uRow) {
+    if ((int)($uRow['order_count'] ?? 0) > 0) {
+        $buyersCount++;
+    }
+}
 
 $invStats = ['skus' => 0, 'units' => 0, 'low' => 0, 'out' => 0];
 $stockAlerts = [];
@@ -185,7 +192,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
         <div class="adm-stat">
             <span>Total Accounts</span>
             <b><?= (int)$stats['total'] ?></b>
-            <small><?= (int)$stats['admins'] ?> admin &middot; <?= (int)$stats['members'] ?> regular &middot; <?= (int)$stats['recent'] ?> new (7d)</small>
+            <small><?= (int)$stats['admins'] ?> admin &middot; <?= (int)$stats['members'] ?> customer &middot; <?= (int)$stats['recent'] ?> new (7d)</small>
         </div>
         <div class="adm-stat">
             <span>Inventory SKUs</span>
@@ -209,7 +216,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
         <div class="adm-card">
             <div class="adm-card-h">
                 <h2>Recent Orders</h2>
-                <a href="notification.php" class="adm-link">View alerts ↗</a>
+                <a href="order.php" class="adm-link">View all orders ↗</a>
             </div>
             <?php if (!$recentOrders): ?>
                 <div class="adm-empty">No orders recorded yet.</div>
@@ -220,14 +227,17 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                             <tr><th>Order ID</th><th>Customer</th><th>Date</th></tr>
                         </thead>
                         <tbody>
-                        <?php foreach ($recentOrders as $ord): ?>
+                        <?php foreach ($recentOrders as $ord):
+                            $ordTs = !empty($ord['date']) ? strtotime((string)$ord['date']) : false;
+                            $ordDate = $ordTs ? date('M j, Y', $ordTs) : (string)($ord['date'] ?? '');
+                        ?>
                             <tr>
-                                <td class="adm-nowrap"><strong><?= adminEsc($ord['orderID']) ?></strong></td>
+                                <td class="adm-nowrap"><span class="adm-badge admin"><?= adminEsc($ord['orderID']) ?></span></td>
                                 <td>
-                                    <?= adminEsc($ord['orderName']) ?>
+                                    <strong><?= adminEsc($ord['orderName']) ?></strong>
                                     <span class="adm-sub"><?= adminEsc($ord['email']) ?></span>
                                 </td>
-                                <td class="adm-nowrap"><?= adminEsc($ord['date']) ?></td>
+                                <td class="adm-nowrap"><?= adminEsc($ordDate) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
@@ -256,10 +266,10 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                         ?>
                             <tr>
                                 <td>
-                                    <?= adminEsc($item['itemName']) ?>
+                                    <strong><?= adminEsc($item['itemName']) ?></strong>
                                     <span class="adm-sub"><?= adminEsc($item['itemCateg']) ?></span>
                                 </td>
-                                <td class="adm-nowrap"><?= adminEsc($item['itemNumber']) ?></td>
+                                <td class="adm-nowrap"><span class="adm-sku-tag"><?= adminEsc($item['itemNumber']) ?></span></td>
                                 <td class="adm-nowrap">
                                     <span class="adm-badge <?= $isOut ? 'danger' : 'warning' ?>">
                                         <?= $isOut ? 'Out of stock' : $qty . ' left' ?>
@@ -274,18 +284,38 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
         </div>
     </section>
 
-    <!-- User Management -->
+    <!-- Registered Accounts Directory -->
     <section class="adm-card">
         <div class="adm-card-h">
-            <h2>Registered Accounts <span class="adm-count" id="rowCount"></span></h2>
+            <div>
+                <h2>Registered Accounts <span class="adm-count" id="rowCount"></span></h2>
+                <p class="adm-card-sub">Directory of system administrators and customer accounts with order activity.</p>
+            </div>
             <div class="adm-tools">
-                <input type="search" id="q" placeholder="Search email..." aria-label="Search accounts by email">
-                <select id="roleFilter" aria-label="Filter by role">
-                    <option value="">All roles</option>
-                    <option value="admin">Admin</option>
-                    <option value="user">User</option>
+                <input type="search" id="q" placeholder="Search email or ID..." aria-label="Search accounts by email or ID">
+                <select id="sortAccounts" aria-label="Sort accounts">
+                    <option value="newest">Newest joined</option>
+                    <option value="oldest">Oldest joined</option>
+                    <option value="orders">Most orders</option>
+                    <option value="email">Email (A–Z)</option>
                 </select>
             </div>
+        </div>
+
+        <!-- Quick Filter Bar -->
+        <div class="adm-filter-bar" role="tablist" aria-label="Filter accounts">
+            <button type="button" class="adm-pill active" data-filter="all" role="tab" aria-selected="true">
+                All <span><?= (int)$stats['total'] ?></span>
+            </button>
+            <button type="button" class="adm-pill" data-filter="admin" role="tab" aria-selected="false">
+                Admins <span><?= (int)$stats['admins'] ?></span>
+            </button>
+            <button type="button" class="adm-pill" data-filter="user" role="tab" aria-selected="false">
+                Customers <span><?= (int)$stats['members'] ?></span>
+            </button>
+            <button type="button" class="adm-pill" data-filter="buyers" role="tab" aria-selected="false">
+                With Orders <span><?= $buyersCount ?></span>
+            </button>
         </div>
 
         <!-- Collapsible Add Account Form -->
@@ -296,7 +326,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                 <input type="email" name="email" placeholder="Email address" required>
                 <input type="password" name="password" placeholder="Strong password (8+ chars)" required>
                 <select name="role" aria-label="Account role">
-                    <option value="user">User</option>
+                    <option value="user">Customer</option>
                     <option value="admin">Admin</option>
                 </select>
                 <button type="submit" class="adm-btn">Create Account</button>
@@ -307,47 +337,71 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
         <div class="adm-table-wrap">
             <table id="usersTable">
                 <thead>
-                    <tr><th>ID</th><th>Email</th><th>Role</th><th>Created</th><th>Actions</th></tr>
+                    <tr>
+                        <th>Account</th>
+                        <th>Role</th>
+                        <th>Order Activity</th>
+                        <th>Joined</th>
+                    </tr>
                 </thead>
                 <tbody>
                 <?php foreach ($users as $u):
-                    $isAdminRow = ($u['role'] === 'admin');
-                    $isMe = ((int)$u['id'] === $me);
+                    $isAdminRow  = ($u['role'] === 'admin');
+                    $isMe        = ((int)$u['id'] === $me);
+                    $emailStr    = (string)$u['email'];
+                    $initial     = strtoupper(substr(trim($emailStr), 0, 1) ?: '?');
+                    $orderCount  = (int)($u['order_count'] ?? 0);
+                    $lastOrdTs   = !empty($u['last_order_date']) ? strtotime((string)$u['last_order_date']) : false;
+                    $lastOrdFmt  = $lastOrdTs ? date('M j, Y', $lastOrdTs) : '';
+                    $createdTs   = !empty($u['created_at']) ? strtotime((string)$u['created_at']) : false;
+                    $joinedDate  = $createdTs ? date('M j, Y', $createdTs) : (string)$u['created_at'];
+                    $joinedTime  = $createdTs ? date('g:i A', $createdTs) : '';
                 ?>
-                    <tr data-email="<?= adminEsc(strtolower($u['email'])) ?>" data-role="<?= $isAdminRow ? 'admin' : 'user' ?>">
-                        <td class="adm-nowrap">#<?= (int)$u['id'] ?></td>
+                    <tr
+                        data-email="<?= adminEsc(strtolower($emailStr)) ?>"
+                        data-id="<?= (int)$u['id'] ?>"
+                        data-role="<?= $isAdminRow ? 'admin' : 'user' ?>"
+                        data-orders="<?= $orderCount ?>"
+                        data-ts="<?= $createdTs ? (int)$createdTs : 0 ?>"
+                    >
                         <td>
-                            <strong><?= adminEsc($u['email']) ?></strong>
-                            <?php if ($isMe): ?><span class="adm-you">(you)</span><?php endif; ?>
-                        </td>
-                        <td><span class="adm-badge <?= $isAdminRow ? 'admin' : 'user' ?>"><?= $isAdminRow ? 'Admin' : 'User' ?></span></td>
-                        <td class="adm-nowrap"><?= adminEsc($u['created_at']) ?></td>
-                        <td class="adm-nowrap">
-                            <?php if ($isMe): ?>
-                                <span class="adm-you">Current session</span>
-                            <?php else: ?>
-                                <div class="adm-actions">
-                                    <form method="post" action="homedb.php">
-                                        <input type="hidden" name="csrf" value="<?= adminEsc($_SESSION['csrf']) ?>">
-                                        <input type="hidden" name="action" value="set_role">
-                                        <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-                                        <input type="hidden" name="role" value="<?= $isAdminRow ? 'user' : 'admin' ?>">
-                                        <button type="submit" class="adm-btn alt sm"><?= $isAdminRow ? 'Make User' : 'Make Admin' ?></button>
-                                    </form>
-                                    <form method="post" action="homedb.php" onsubmit="return confirm('Delete account <?= adminEsc($u['email']) ?>?');">
-                                        <input type="hidden" name="csrf" value="<?= adminEsc($_SESSION['csrf']) ?>">
-                                        <input type="hidden" name="action" value="delete">
-                                        <input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
-                                        <button type="submit" class="adm-btn red sm">Delete</button>
-                                    </form>
+                            <div class="adm-user-cell">
+                                <span class="adm-avatar <?= $isAdminRow ? 'admin' : 'user' ?>" aria-hidden="true"><?= adminEsc($initial) ?></span>
+                                <div>
+                                    <strong class="adm-user-email">
+                                        <?= adminEsc($emailStr) ?>
+                                        <?php if ($isMe): ?><span class="adm-you-pill">You</span><?php endif; ?>
+                                    </strong>
+                                    <span class="adm-sub">Account #<?= (int)$u['id'] ?></span>
                                 </div>
+                            </div>
+                        </td>
+                        <td class="adm-nowrap">
+                            <span class="adm-badge <?= $isAdminRow ? 'admin' : 'user' ?>">
+                                <?= $isAdminRow ? 'Admin' : 'Customer' ?>
+                            </span>
+                        </td>
+                        <td class="adm-nowrap">
+                            <?php if ($orderCount > 0): ?>
+                                <span class="adm-badge success"><?= $orderCount ?> <?= $orderCount === 1 ? 'order' : 'orders' ?></span>
+                                <?php if ($lastOrdFmt !== ''): ?>
+                                    <span class="adm-sub">Last: <?= adminEsc($lastOrdFmt) ?></span>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span class="adm-sub" style="margin-top:0;">No orders yet</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="adm-nowrap">
+                            <strong><?= adminEsc($joinedDate) ?></strong>
+                            <?php if ($joinedTime !== ''): ?>
+                                <span class="adm-sub"><?= adminEsc($joinedTime) ?></span>
                             <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
-            <div class="adm-empty" id="noRows" style="display:none">No accounts match your search.</div>
+            <div class="adm-empty" id="noRows" style="display:none">No accounts match your search or filter.</div>
         </div>
     </section>
 
@@ -356,27 +410,71 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
 <script>
 (function () {
     var q = document.getElementById('q'),
-        rf = document.getElementById('roleFilter'),
-        rows = document.querySelectorAll('#usersTable tbody tr'),
+        sortSel = document.getElementById('sortAccounts'),
+        tbody = document.querySelector('#usersTable tbody'),
+        pills = document.querySelectorAll('.adm-pill'),
         count = document.getElementById('rowCount'),
         none = document.getElementById('noRows'),
         addBox = document.getElementById('addUserBox'),
         toggleAdd = document.getElementById('toggleAddUserBtn'),
         cancelAdd = document.getElementById('cancelAddUserBtn');
 
+    var activeFilter = 'all';
+
+    function sortRows() {
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+        var mode = sortSel ? sortSel.value : 'newest';
+        rows.sort(function (a, b) {
+            if (mode === 'oldest') return Number(a.dataset.ts) - Number(b.dataset.ts);
+            if (mode === 'orders') return (Number(b.dataset.orders) - Number(a.dataset.orders)) || (Number(b.dataset.ts) - Number(a.dataset.ts));
+            if (mode === 'email') return a.dataset.email.localeCompare(b.dataset.email);
+            return Number(b.dataset.ts) - Number(a.dataset.ts);
+        });
+        rows.forEach(function (r) { tbody.appendChild(r); });
+    }
+
     function apply() {
-        var term = q.value.trim().toLowerCase(), role = rf.value, shown = 0;
+        var term = q.value.trim().toLowerCase();
+        var rows = tbody.querySelectorAll('tr');
+        var shown = 0;
+
         rows.forEach(function (r) {
-            var ok = r.dataset.email.indexOf(term) !== -1 && (!role || r.dataset.role === role);
+            var searchMatch = !term || r.dataset.email.indexOf(term) !== -1 || ('#' + r.dataset.id).indexOf(term) !== -1;
+            var filterMatch = true;
+            if (activeFilter === 'admin') filterMatch = r.dataset.role === 'admin';
+            else if (activeFilter === 'user') filterMatch = r.dataset.role === 'user';
+            else if (activeFilter === 'buyers') filterMatch = Number(r.dataset.orders) > 0;
+
+            var ok = searchMatch && filterMatch;
             r.style.display = ok ? '' : 'none';
             if (ok) shown++;
         });
+
         count.textContent = '(' + shown + ' of ' + rows.length + ')';
         none.style.display = shown ? 'none' : 'block';
     }
 
+    pills.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            activeFilter = btn.dataset.filter || 'all';
+            pills.forEach(function (p) {
+                var isAct = p === btn;
+                p.classList.toggle('active', isAct);
+                p.setAttribute('aria-selected', String(isAct));
+            });
+            apply();
+        });
+    });
+
+    if (sortSel) {
+        sortSel.addEventListener('change', function () {
+            sortRows();
+            apply();
+        });
+    }
+
     q.addEventListener('input', apply);
-    rf.addEventListener('change', apply);
+    sortRows();
     apply();
 
     if (toggleAdd && addBox) {
