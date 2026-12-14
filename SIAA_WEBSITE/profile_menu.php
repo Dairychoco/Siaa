@@ -158,7 +158,6 @@ $ttStatuses = [
         My Orders
         <span class="pm-tab-badge" id="pmOrdersTabBadge" <?= $pmActiveCount > 0 ? '' : 'hidden' ?>><?= $pmActiveCount ?></span>
       </button>
-      <button type="button" class="pm-tab" data-pm-tab="settings" role="tab" aria-selected="false">Settings</button>
     </div>
 
     <!-- OVERVIEW TAB -->
@@ -323,8 +322,12 @@ $ttStatuses = [
       </div>
     </div>
 
-    <!-- SETTINGS TAB (Password, Account Info, Privacy & Help) -->
+    <!-- SETTINGS PANEL (opened via Settings button at bottom of Overview) -->
     <div class="pm-panel" data-pm-panel="settings" hidden>
+      <div class="pm-settings-topbar">
+        <button type="button" class="pm-back-btn" data-pm-back-overview="1">&larr; Back to Overview</button>
+        <span class="pm-settings-title">Account Settings</span>
+      </div>
       <div class="pm-section">
         <div class="pm-section-head">
           <h3>Change Password</h3>

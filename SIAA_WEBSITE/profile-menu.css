@@ -596,8 +596,8 @@
 
 .profile-modal-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
   padding: 12px 20px 0;
 }
 
@@ -1043,6 +1043,154 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Settings Panel Back Bar */
+.pm-settings-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eceae4;
+}
+
+.pm-back-btn {
+  padding: 5px 10px;
+  border: 1px solid #d7d4cc;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #171b1e;
+  font: 700 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+
+.pm-back-btn:hover {
+  border-color: #171b1e;
+  background: #f4f3ef;
+}
+
+.pm-settings-title {
+  font: 800 12px "Manrope", sans-serif;
+  color: #687178;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Customer Order Star Rating UI */
+.rate-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e3e0d6;
+}
+
+.rate-prompt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4d555c;
+  margin-bottom: 4px;
+}
+
+.rate-stars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.rate-star {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  color: #d6d3cb;
+  cursor: pointer;
+  transition: transform 0.12s, color 0.12s;
+}
+
+.rate-star:hover,
+.rate-star.active {
+  color: #d6a34d;
+  transform: scale(1.1);
+}
+
+.rate-form-row {
+  display: flex;
+  gap: 6px;
+}
+
+.rate-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #d7d4cc;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #171b1e;
+  font: 12px "DM Sans", sans-serif;
+}
+
+.rate-input:focus {
+  outline: none;
+  border-color: #d6a34d;
+}
+
+.rate-submit {
+  padding: 7px 14px;
+  border: 1px solid #d6a34d;
+  border-radius: 3px;
+  background: #d6a34d;
+  color: #171b1e;
+  font: 700 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+
+.rate-submit:hover:not(:disabled) {
+  background: #edc77f;
+}
+
+.rate-msg[hidden] {
+  display: none;
+}
+
+.rate-msg.err {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b42318;
+}
+
+.rate-saved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rate-saved-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: #171b1e;
+}
+
+.rate-star-static {
+  color: #d6d3cb;
+  font-size: 15px;
+}
+
+.rate-star-static.filled {
+  color: #d6a34d;
+}
+
+.rate-saved-review {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-style: italic;
+  color: #555e65;
 }
 
 .pm-btn {

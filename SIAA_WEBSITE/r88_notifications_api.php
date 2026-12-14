@@ -56,6 +56,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         echo json_encode(['ok' => true, 'ordersUnread' => 0]);
         exit;
     }
+    if ($action === 'submit_rating') {
+        $ordId  = (int)($_POST['order_id'] ?? 0);
+        $rating = (int)($_POST['rating'] ?? 0);
+        $review = trim((string)($_POST['review'] ?? ''));
+        if (mb_strlen($review) > 400) {
+            $review = mb_substr($review, 0, 400);
+        }
+        if ($ordId < 1 || $rating < 1 || $rating > 5) {
+            echo json_encode(['ok' => false, 'msg' => 'Please select a star rating from 1 to 5.']);
+            exit;
+        }
+        try {
+            $chk = $pdo->prepare("SELECT id, orderID, orderName, email, orderStatus FROM tbl_orderinfo WHERE id = ? LIMIT 1");
+            $chk->execute([$ordId]);
+            $ordRow = $chk->fetch();
+            if (!$ordRow || strcasecmp(trim((string)$ordRow['email']), $email) !== 0) {
+                echo json_encode(['ok' => false, 'msg' => 'Order not found for your account.']);
+                exit;
+            }
+            if (normalizeCustomerStatus((string)$ordRow['orderStatus']) !== 'Completed') {
+                echo json_encode(['ok' => false, 'msg' => 'You can rate an order once it is Completed.']);
+                exit;
+            }
+            $up = $pdo->prepare(
+                "INSERT INTO tbl_order_ratings (order_id, order_code, user_id, customer_email, customer_name, rating, review)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE rating = VALUES(rating), review = VALUES(review), updated_at = CURRENT_TIMESTAMP"
+            );
+            $up->execute([
+                (int)$ordRow['id'],
+                (string)$ordRow['orderID'],
+                (int)$_SESSION['user_id'],
+                (string)$ordRow['email'],
+                (string)$ordRow['orderName'],
+                $rating,
+                $review,
+            ]);
+            echo json_encode(['ok' => true, 'msg' => 'Thank you for rating your order!', 'rating' => $rating, 'review' => $review]);
+        } catch (PDOException $e) {
+            echo json_encode(['ok' => false, 'msg' => 'Unable to save rating right now.']);
+        }
+        exit;
+    }
 }
 
 $seenTs       = (int)($_SESSION['cust_notif_seen_ts'] ?? 0);
@@ -75,10 +118,12 @@ $statusCounts = [
 if ($email !== '') {
     try {
         $oStmt = $pdo->prepare(
-            "SELECT id, orderID, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, statusUpdatedAt
-             FROM tbl_orderinfo
-             WHERE LOWER(email) = LOWER(?)
-             ORDER BY id DESC
+            "SELECT o.id, o.orderID, o.orderDetails, o.`date`, o.orderStatus, o.paymentMethod, o.orderTotal, o.statusUpdatedAt,
+                    r.rating AS userRating, r.review AS userReview
+             FROM tbl_orderinfo o
+             LEFT JOIN tbl_order_ratings r ON r.order_id = o.id
+             WHERE LOWER(o.email) = LOWER(?)
+             ORDER BY o.id DESC
              LIMIT 30"
         );
         $oStmt->execute([$email]);
@@ -124,6 +169,8 @@ if ($email !== '') {
                 'createdTs'     => $createdTs,
                 'dateLabel'     => $activityTs ? date('M j, Y · g:i A', $activityTs) : '',
                 'unread'        => $isNewNotif,
+                'rating'        => (int)($row['userRating'] ?? 0),
+                'review'        => (string)($row['userReview'] ?? ''),
             ];
         }
     } catch (PDOException $e) {}

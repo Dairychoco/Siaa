@@ -137,7 +137,54 @@
       }
     }
 
-    function buildOrderCardHtml(ord) {
+    function buildStarHtml(count) {
+      let s = '';
+      for (let i = 1; i <= 5; i++) {
+        s += '<span class="rate-star-static' + (i <= count ? ' filled' : '') + '">&#9733;</span>';
+      }
+      return s;
+    }
+
+    function buildRatingSection(ord) {
+      const st = normalizeStatus(ord.status);
+      if (st !== 'Completed') return '';
+      const r = Number(ord.rating || 0);
+      const rev = String(ord.review || '').trim();
+      if (r > 0) {
+        return (
+          '<div class="rate-box is-rated" data-rate-order="' + ord.id + '">' +
+            '<div class="rate-saved-head">' +
+              '<span class="rate-saved-stars">' + buildStarHtml(r) + ' <strong>' + r + '/5</strong></span>' +
+              '<button type="button" class="pm-link-btn" data-rate-edit="' + ord.id + '">Edit</button>' +
+            '</div>' +
+            (rev ? '<p class="rate-saved-review">&ldquo;' + esc(rev) + '&rdquo;</p>' : '') +
+          '</div>'
+        );
+      }
+      return buildRateFormHtml(ord.id, 0, '');
+    }
+
+    function buildRateFormHtml(orderId, initialRating, initialReview) {
+      let stars = '';
+      for (let i = 1; i <= 5; i++) {
+        stars +=
+          '<button type="button" class="rate-star' + (i <= initialRating ? ' active' : '') + '" ' +
+          'data-rate-pick="' + i + '" aria-label="Rate ' + i + ' star' + (i > 1 ? 's' : '') + '">&#9733;</button>';
+      }
+      return (
+        '<div class="rate-box" data-rate-order="' + orderId + '" data-rate-val="' + initialRating + '">' +
+          '<div class="rate-prompt">Rate this completed order</div>' +
+          '<div class="rate-stars">' + stars + '</div>' +
+          '<div class="rate-form-row">' +
+            '<input type="text" class="rate-input" maxlength="400" placeholder="Add a short review (optional)..." value="' + esc(initialReview) + '">' +
+            '<button type="button" class="rate-submit" data-rate-submit="' + orderId + '">Submit</button>' +
+          '</div>' +
+          '<div class="rate-msg" hidden></div>' +
+        '</div>'
+      );
+    }
+
+    function buildOrderCardHtml(ord, includeRating) {
       const st = normalizeStatus(ord.status);
       const stepIdx = Math.max(0, STATUS_STEPS.indexOf(st));
       const isDone = st === 'Completed';
@@ -161,6 +208,7 @@
             '<span data-live-ts="' + (ord.ts || 0) + '">' + esc(fmtTs(ord.ts)) + '</span>' +
             '<span>' + esc(ord.dateLabel) + '</span>' +
           '</div>' +
+          (includeRating ? buildRatingSection(ord) : '') +
         '</article>'
       );
     }
@@ -256,7 +304,12 @@
         } else if (filtered.length === 0) {
           ordersListEl.innerHTML = '<p class="pm-empty">No orders in <strong>' + esc(currentOrderFilter) + '</strong> right now.</p>';
         } else {
-          ordersListEl.innerHTML = filtered.map(buildOrderCardHtml).join('');
+          // Do not overwrite while the user is actively typing a review
+          const activeEl = document.activeElement;
+          const typingReview = activeEl && ordersListEl.contains(activeEl) && activeEl.classList.contains('rate-input');
+          if (!typingReview) {
+            ordersListEl.innerHTML = filtered.map((o) => buildOrderCardHtml(o, true)).join('');
+          }
         }
       }
 
@@ -467,6 +520,86 @@
       if (e.target.closest('[data-pm-open-settings]')) {
         e.preventDefault();
         switchTab('settings');
+        return;
+      }
+
+      if (e.target.closest('[data-pm-back-overview]')) {
+        e.preventDefault();
+        switchTab('overview');
+        return;
+      }
+
+      const starBtn = e.target.closest('[data-rate-pick]');
+      if (starBtn) {
+        e.preventDefault();
+        const box = starBtn.closest('.rate-box');
+        const val = Number(starBtn.getAttribute('data-rate-pick') || 0);
+        if (box && val >= 1 && val <= 5) {
+          box.setAttribute('data-rate-val', String(val));
+          box.querySelectorAll('[data-rate-pick]').forEach((b) => {
+            b.classList.toggle('active', Number(b.getAttribute('data-rate-pick')) <= val);
+          });
+        }
+        return;
+      }
+
+      const editRateBtn = e.target.closest('[data-rate-edit]');
+      if (editRateBtn) {
+        e.preventDefault();
+        const oid = Number(editRateBtn.getAttribute('data-rate-edit') || 0);
+        const ord = (latestAccountData && latestAccountData.orders || []).find((o) => Number(o.id) === oid);
+        const box = editRateBtn.closest('.rate-box');
+        if (box && ord) {
+          box.outerHTML = buildRateFormHtml(oid, Number(ord.rating || 0), String(ord.review || ''));
+        }
+        return;
+      }
+
+      const submitRateBtn = e.target.closest('[data-rate-submit]');
+      if (submitRateBtn) {
+        e.preventDefault();
+        const box = submitRateBtn.closest('.rate-box');
+        const oid = Number(submitRateBtn.getAttribute('data-rate-submit') || 0);
+        const val = Number(box ? box.getAttribute('data-rate-val') : 0);
+        const inp = box ? box.querySelector('.rate-input') : null;
+        const msgEl = box ? box.querySelector('.rate-msg') : null;
+        if (!val || val < 1 || val > 5) {
+          if (msgEl) {
+            msgEl.textContent = 'Please tap 1 to 5 stars first.';
+            msgEl.className = 'rate-msg err';
+            msgEl.hidden = false;
+          }
+          return;
+        }
+        submitRateBtn.disabled = true;
+        submitRateBtn.textContent = 'Saving...';
+        const fd = new FormData();
+        fd.append('action', 'submit_rating');
+        fd.append('order_id', String(oid));
+        fd.append('rating', String(val));
+        fd.append('review', inp ? inp.value.trim() : '');
+        fetch('r88_notifications_api.php', { method: 'POST', body: fd })
+          .then((r) => r.json())
+          .then((res) => {
+            if (res && res.ok) {
+              fetchLiveAccountData();
+            } else if (msgEl) {
+              msgEl.textContent = (res && res.msg) || 'Unable to save rating.';
+              msgEl.className = 'rate-msg err';
+              msgEl.hidden = false;
+              submitRateBtn.disabled = false;
+              submitRateBtn.textContent = 'Submit';
+            }
+          })
+          .catch(() => {
+            if (msgEl) {
+              msgEl.textContent = 'Connection error. Please try again.';
+              msgEl.className = 'rate-msg err';
+              msgEl.hidden = false;
+            }
+            submitRateBtn.disabled = false;
+            submitRateBtn.textContent = 'Submit';
+          });
         return;
       }
 
