@@ -66,11 +66,11 @@ if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
             $iStmt = $pdo->prepare(
                 "SELECT id, channel, topic, message, created_at
                  FROM tbl_contact_messages
-                 WHERE LOWER(contact_value) = LOWER(?)
+                 WHERE user_id = ? OR LOWER(contact_value) = LOWER(?)
                  ORDER BY id DESC
                  LIMIT 5"
             );
-            $iStmt->execute([$pmEmail]);
+            $iStmt->execute([$pmUserId, $pmEmail]);
             $pmInqs = $iStmt->fetchAll();
         } catch (PDOException $e) {}
     }

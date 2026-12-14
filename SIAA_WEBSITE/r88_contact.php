@@ -173,11 +173,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_contact'])) {
         $refNo = '';
         if ($pdo) {
             try {
+                $uid = !empty($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
                 $ins = $pdo->prepare(
-                    "INSERT INTO tbl_contact_messages (channel, sender_name, contact_value, topic, message, ip_address)
-                     VALUES (?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO tbl_contact_messages (user_id, channel, sender_name, contact_value, topic, message, ip_address)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)"
                 );
                 $ins->execute([
+                    $uid,
                     $old['channel'],
                     $old['name'],
                     $contactValue,

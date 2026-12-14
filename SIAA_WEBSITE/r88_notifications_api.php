@@ -129,14 +129,15 @@ if ($email !== '') {
     } catch (PDOException $e) {}
 
     try {
+        $uid = (int)($_SESSION['user_id'] ?? 0);
         $iStmt = $pdo->prepare(
             "SELECT id, channel, topic, message, created_at
              FROM tbl_contact_messages
-             WHERE LOWER(contact_value) = LOWER(?)
+             WHERE user_id = ? OR LOWER(contact_value) = LOWER(?)
              ORDER BY id DESC
              LIMIT 10"
         );
-        $iStmt->execute([$email]);
+        $iStmt->execute([$uid, $email]);
         foreach ($iStmt->fetchAll() as $row) {
             $ts    = !empty($row['created_at']) ? (int)strtotime((string)$row['created_at']) : 0;
             $isNew = $ts > $seenTs;
