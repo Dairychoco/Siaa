@@ -1,0 +1,123 @@
+/* R88 Trading — site_footer.css (Unified Charcoal & Architectural Gold Footer) */
+.r88-footer {
+  background: #171b1e;
+  color: #c4c9ca;
+  border-top: 3px solid #d6a34d;
+  font-family: "DM Sans", sans-serif;
+}
+
+.r88-footer-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 36px clamp(20px, 5.5vw, 88px) 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.r88-footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.r88-footer-brand strong {
+  color: #ffffff;
+  font-family: "Manrope", sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.r88-footer-brand span {
+  font-size: 12px;
+  color: #9ba3a8;
+}
+
+.r88-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.r88-footer-nav a {
+  color: #c4c9ca;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.r88-footer-nav a:hover {
+  color: #edc77f;
+}
+
+.r88-footer-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.r88-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.r88-social-link svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.r88-social-link:hover {
+  border-color: #d6a34d;
+  background: rgba(214, 163, 77, 0.15);
+  color: #edc77f;
+}
+
+.r88-social-sep {
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 14px;
+  user-select: none;
+}
+
+.r88-footer-bottom {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 16px clamp(20px, 5.5vw, 88px) 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: #8f989d;
+}
+
+.r88-footer-bottom strong {
+  color: #edc77f;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .r88-footer-inner,
+  .r88-footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
