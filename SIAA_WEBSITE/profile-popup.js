@@ -1,4 +1,4 @@
-// R88 Trading — profile-popup.js (In-page Profile Popup Modal + AJAX Change Password)
+// R88 Trading — profile-popup.js (Profile Modal + TikTok Shop-Style My Orders + Live Notifications)
 (function () {
   const modal = document.getElementById('profileModal');
   if (!modal) return;
@@ -14,14 +14,227 @@
   const pwForm = document.getElementById('pmPasswordForm');
   const pwFeedback = document.getElementById('pmPwFeedback');
   const pwSubmit = document.getElementById('pmPwSubmit');
-  let lastTrigger = null;
 
-  function openProfile(trigger) {
+  const ordersListEl = document.getElementById('pmOrdersList');
+  const ordersAllPill = document.getElementById('pmOrdersAllPill');
+  const ordersTabBadge = document.getElementById('pmOrdersTabBadge');
+  const statOrdersEl = document.getElementById('pmStatOrders');
+
+  const notifModal = document.getElementById('custNotifModal');
+  const closeNotifBtn = document.getElementById('closeCustNotif');
+  const notifBadge = document.getElementById('custNotifBadge');
+  const notifBody = document.getElementById('custNotifBody');
+  const markReadBtn = document.getElementById('markCustNotifRead');
+
+  if (notifModal && notifModal.parentElement !== document.body) {
+    document.body.appendChild(notifModal);
+  }
+
+  const STATUS_STEPS = ['Order Received', 'Processing', 'Ready for Delivery', 'Completed'];
+  let lastTrigger = null;
+  let currentOrderFilter = 'All';
+  let latestOrdersData = null;
+
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function fmtTs(ts) {
+    if (typeof window.r88FormatRelativeTime === 'function') {
+      return window.r88FormatRelativeTime(ts);
+    }
+    return '';
+  }
+
+  function switchTab(target) {
+    tabs.forEach((t) => {
+      const act = t.dataset.pmTab === target;
+      t.classList.toggle('active', act);
+      t.setAttribute('aria-selected', String(act));
+    });
+    panels.forEach((p) => {
+      p.hidden = p.dataset.pmPanel !== target;
+    });
+  }
+
+  function buildOrderCardHtml(ord) {
+    const stepIdx = Math.max(0, STATUS_STEPS.indexOf(ord.status));
+    const isDone = ord.status === 'Completed';
+    let bars = '';
+    for (let i = 0; i < 4; i++) {
+      bars += '<span class="track-step' + (i <= stepIdx ? ' done' : '') + '"></span>';
+    }
+    return (
+      '<article class="track-card' + (ord.unread ? ' is-unread' : '') + '" data-status="' + esc(ord.status) + '">' +
+        '<div class="track-head">' +
+          '<span class="pm-badge">' + esc(ord.orderID) + '</span>' +
+          '<span class="track-status' + (isDone ? ' done' : '') + '">' + esc(ord.status) + '</span>' +
+        '</div>' +
+        '<p class="track-summary">' + esc(ord.summary) + '</p>' +
+        '<div class="track-progress" aria-label="Order progress">' + bars + '</div>' +
+        '<div class="track-meta-row">' +
+          '<span class="track-pay-pill">' + esc(ord.paymentMethod || 'Cash on Delivery') + '</span>' +
+          '<strong class="track-total">' + esc(ord.totalLabel || 'Quote on review') + '</strong>' +
+        '</div>' +
+        '<div class="track-foot">' +
+          '<span data-live-ts="' + (ord.ts || 0) + '">' + esc(fmtTs(ord.ts)) + '</span>' +
+          '<span>' + esc(ord.dateLabel) + '</span>' +
+        '</div>' +
+      '</article>'
+    );
+  }
+
+  function setOrderFilter(statusFilter) {
+    currentOrderFilter = statusFilter || 'All';
+
+    // Update active state on filter bar buttons and All pill
+    const barBtns = modal.querySelectorAll('#pmOrdersStatusBar [data-order-filter]');
+    barBtns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.orderFilter === currentOrderFilter);
+    });
+    if (ordersAllPill) {
+      ordersAllPill.classList.toggle('active', currentOrderFilter === 'All');
+    }
+
+    if (latestOrdersData) {
+      renderProfileOrders(latestOrdersData);
+      return;
+    }
+
+    // Fallback for initial server-rendered cards before first fetch resolves
+    if (ordersListEl) {
+      const cards = ordersListEl.querySelectorAll('.track-card');
+      let shown = 0;
+      cards.forEach((c) => {
+        const match = currentOrderFilter === 'All' || c.dataset.status === currentOrderFilter;
+        c.hidden = !match;
+        if (match) shown++;
+      });
+      const existingEmpty = ordersListEl.querySelector('.tt-filter-empty');
+      if (existingEmpty) existingEmpty.remove();
+      if (cards.length > 0 && shown === 0) {
+        const p = document.createElement('p');
+        p.className = 'pm-empty tt-filter-empty';
+        p.textContent = 'No orders in "' + currentOrderFilter + '" right now.';
+        ordersListEl.appendChild(p);
+      }
+    }
+  }
+
+  function renderProfileOrders(data) {
+    const orders = data.orders || [];
+    const counts = data.statusCounts || {};
+
+    if (statOrdersEl) {
+      statOrdersEl.textContent = String(orders.length);
+    }
+
+    const activeTotal =
+      Number(counts['Order Received'] || 0) +
+      Number(counts['Processing'] || 0) +
+      Number(counts['Ready for Delivery'] || 0);
+
+    if (ordersTabBadge) {
+      ordersTabBadge.textContent = String(activeTotal);
+      ordersTabBadge.hidden = activeTotal <= 0;
+    }
+
+    modal.querySelectorAll('[data-tt-count]').forEach((badge) => {
+      const key = badge.getAttribute('data-tt-count');
+      const val = Number(counts[key] || 0);
+      badge.textContent = val > 99 ? '99+' : String(val);
+      badge.hidden = val <= 0;
+    });
+
+    if (!ordersListEl) return;
+
+    const filtered = currentOrderFilter === 'All'
+      ? orders
+      : orders.filter((o) => o.status === currentOrderFilter);
+
+    if (orders.length === 0) {
+      ordersListEl.innerHTML = '<p class="pm-empty">You haven\'t placed any orders yet. Tap <strong>+ Place New Order</strong> to get started.</p>';
+    } else if (filtered.length === 0) {
+      ordersListEl.innerHTML = '<p class="pm-empty">No orders in <strong>' + esc(currentOrderFilter) + '</strong> right now.</p>';
+    } else {
+      ordersListEl.innerHTML = filtered.map(buildOrderCardHtml).join('');
+    }
+
+    if (typeof window.r88RefreshTimestamps === 'function') {
+      window.r88RefreshTimestamps();
+    }
+  }
+
+  function renderNotifs(data) {
+    if (notifBadge) {
+      const u = Number(data.unread || 0);
+      notifBadge.textContent = u > 9 ? '9+' : String(u);
+      notifBadge.hidden = u <= 0;
+    }
+
+    if (!notifBody) return;
+    const orders = data.orders || [];
+    const inqs = data.inquiries || [];
+
+    if (orders.length === 0 && inqs.length === 0) {
+      notifBody.innerHTML = '<p class="pm-empty">No order updates or inquiries yet. Place an order to track it live here.</p>';
+      return;
+    }
+
+    let html = '';
+    if (orders.length > 0) {
+      html +=
+        '<div class="pm-section-head">' +
+          '<h3>Live Order Updates</h3>' +
+          '<button type="button" class="pm-link-btn" data-jump-profile-orders="1">Open My Orders &rsaquo;</button>' +
+        '</div>';
+      orders.slice(0, 8).forEach((ord) => {
+        html += buildOrderCardHtml(ord);
+      });
+    }
+
+    if (inqs.length > 0) {
+      html += '<div class="pm-section-head" style="margin-top:6px;"><h3>Your Inquiries</h3><a href="r88_contact.php">Contact Us ↗</a></div>';
+      inqs.forEach((iq) => {
+        html +=
+          '<article class="track-card' + (iq.unread ? ' is-unread' : '') + '">' +
+            '<div class="track-head">' +
+              '<span class="pm-badge neutral">' + esc(iq.ref) + ' &middot; ' + esc(iq.channel) + '</span>' +
+              '<span style="font-size:11px;color:#687178;" data-live-ts="' + iq.ts + '">' + esc(fmtTs(iq.ts)) + '</span>' +
+            '</div>' +
+            '<p class="track-summary"><strong>' + esc(iq.topic) + '</strong><br><span style="color:#687178;font-size:12px;">' + esc(iq.preview) + '</span></p>' +
+          '</article>';
+      });
+    }
+
+    notifBody.innerHTML = html;
+    if (typeof window.r88RefreshTimestamps === 'function') {
+      window.r88RefreshTimestamps();
+    }
+  }
+
+  async function fetchLiveAccountData() {
+    try {
+      const res = await fetch('r88_notifications_api.php', { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok) {
+        latestOrdersData = data;
+        renderProfileOrders(data);
+        renderNotifs(data);
+      }
+    } catch (e) {}
+  }
+
+  function openProfile(trigger, initialTab, initialFilter) {
     lastTrigger = trigger || document.activeElement;
+    if (initialTab) switchTab(initialTab);
+    if (initialFilter) setOrderFilter(initialFilter);
     modal.hidden = false;
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => modal.classList.add('active'));
+    fetchLiveAccountData();
   }
 
   function closeProfile() {
@@ -38,34 +251,83 @@
     }
   }
 
+  function openNotifModal() {
+    if (!notifModal) return;
+    notifModal.hidden = false;
+    notifModal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => notifModal.classList.add('active'));
+    fetchLiveAccountData();
+  }
+
+  function closeNotifModal() {
+    if (!notifModal) return;
+    notifModal.classList.remove('active');
+    document.body.style.overflow = '';
+    setTimeout(() => {
+      if (!notifModal.classList.contains('active')) {
+        notifModal.hidden = true;
+        notifModal.style.display = 'none';
+      }
+    }, 220);
+  }
+
   document.addEventListener('click', (e) => {
-    const trigger = e.target.closest('[data-profile-open]');
-    if (!trigger) return;
-    e.preventDefault();
-    openProfile(trigger);
+    const profTrig = e.target.closest('[data-profile-open]');
+    if (profTrig) {
+      e.preventDefault();
+      openProfile(profTrig, 'overview');
+      return;
+    }
+
+    const notifTrig = e.target.closest('[data-notif-open]');
+    if (notifTrig) {
+      e.preventDefault();
+      openNotifModal();
+      return;
+    }
+
+    const openOrdersTrig = e.target.closest('[data-open-orders-filter]');
+    if (openOrdersTrig) {
+      e.preventDefault();
+      switchTab('orders');
+      setOrderFilter(openOrdersTrig.getAttribute('data-open-orders-filter') || 'All');
+      return;
+    }
+
+    const filterTrig = e.target.closest('[data-order-filter]');
+    if (filterTrig) {
+      e.preventDefault();
+      setOrderFilter(filterTrig.getAttribute('data-order-filter') || 'All');
+      return;
+    }
+
+    const jumpTrig = e.target.closest('[data-jump-profile-orders]');
+    if (jumpTrig) {
+      e.preventDefault();
+      closeNotifModal();
+      setTimeout(() => openProfile(null, 'orders', 'All'), 160);
+    }
   });
 
   if (closeBtn) closeBtn.addEventListener('click', closeProfile);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeProfile(); });
 
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeProfile();
-  });
+  if (closeNotifBtn) closeNotifBtn.addEventListener('click', closeNotifModal);
+  if (notifModal) {
+    notifModal.addEventListener('click', (e) => { if (e.target === notifModal) closeNotifModal(); });
+  }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !modal.hidden) closeProfile();
+    if (e.key === 'Escape') {
+      if (!modal.hidden) closeProfile();
+      if (notifModal && !notifModal.hidden) closeNotifModal();
+    }
   });
 
   tabs.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const target = btn.dataset.pmTab;
-      tabs.forEach((t) => {
-        const act = t === btn;
-        t.classList.toggle('active', act);
-        t.setAttribute('aria-selected', String(act));
-      });
-      panels.forEach((p) => {
-        p.hidden = p.dataset.pmPanel !== target;
-      });
+      switchTab(btn.dataset.pmTab);
     });
   });
 
@@ -98,147 +360,18 @@
     });
   }
 
-  // -------------------------------------------------------
-  // Real-time Customer Notifications & Order Tracking Popup
-  // -------------------------------------------------------
-  const notifModal = document.getElementById('custNotifModal');
-  const closeNotifBtn = document.getElementById('closeCustNotif');
-  const notifBadge = document.getElementById('custNotifBadge');
-  const notifBody = document.getElementById('custNotifBody');
-  const markReadBtn = document.getElementById('markCustNotifRead');
-
-  if (notifModal) {
-    if (notifModal.parentElement !== document.body) {
-      document.body.appendChild(notifModal);
-    }
-
-    const STATUS_STEPS = ['Order Received', 'Processing', 'Ready for Delivery', 'Completed'];
-
-    function esc(s) {
-      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
-
-    function fmtTs(ts) {
-      if (typeof window.r88FormatRelativeTime === 'function') {
-        return window.r88FormatRelativeTime(ts);
-      }
-      return '';
-    }
-
-    function renderNotifs(data) {
-      if (notifBadge) {
-        const u = Number(data.unread || 0);
-        notifBadge.textContent = u > 9 ? '9+' : String(u);
-        notifBadge.hidden = u <= 0;
-      }
-
-      if (!notifBody) return;
-      const orders = data.orders || [];
-      const inqs = data.inquiries || [];
-
-      if (orders.length === 0 && inqs.length === 0) {
-        notifBody.innerHTML = '<p class="pm-empty">No order updates or inquiries yet. Place an order to track it live here.</p>';
-        return;
-      }
-
-      let html = '';
-      if (orders.length > 0) {
-        html += '<div class="pm-section-head"><h3>Order Tracking</h3><a href="r88_order.php">Place Order ↗</a></div>';
-        orders.forEach((ord) => {
-          const stepIdx = Math.max(0, STATUS_STEPS.indexOf(ord.status));
-          const isDone = ord.status === 'Completed';
-          let bars = '';
-          for (let i = 0; i < 4; i++) {
-            bars += '<span class="track-step' + (i <= stepIdx ? ' done' : '') + '"></span>';
-          }
-          html +=
-            '<article class="track-card' + (ord.unread ? ' is-unread' : '') + '">' +
-              '<div class="track-head">' +
-                '<span class="pm-badge">' + esc(ord.orderID) + '</span>' +
-                '<span class="track-status' + (isDone ? ' done' : '') + '">' + esc(ord.status) + '</span>' +
-              '</div>' +
-              '<p class="track-summary">' + esc(ord.summary) + '</p>' +
-              '<div class="track-progress" aria-label="Order progress">' + bars + '</div>' +
-              '<div class="track-foot">' +
-                '<span data-live-ts="' + ord.ts + '">' + esc(fmtTs(ord.ts)) + '</span>' +
-                '<span>' + esc(ord.dateLabel) + '</span>' +
-              '</div>' +
-            '</article>';
-        });
-      }
-
-      if (inqs.length > 0) {
-        html += '<div class="pm-section-head" style="margin-top:6px;"><h3>Your Inquiries</h3><a href="r88_contact.php">Contact Us ↗</a></div>';
-        inqs.forEach((iq) => {
-          html +=
-            '<article class="track-card' + (iq.unread ? ' is-unread' : '') + '">' +
-              '<div class="track-head">' +
-                '<span class="pm-badge neutral">' + esc(iq.ref) + ' &middot; ' + esc(iq.channel) + '</span>' +
-                '<span style="font-size:11px;color:#687178;" data-live-ts="' + iq.ts + '">' + esc(fmtTs(iq.ts)) + '</span>' +
-              '</div>' +
-              '<p class="track-summary"><strong>' + esc(iq.topic) + '</strong><br><span style="color:#687178;font-size:12px;">' + esc(iq.preview) + '</span></p>' +
-            '</article>';
-        });
-      }
-
-      notifBody.innerHTML = html;
-      if (typeof window.r88RefreshTimestamps === 'function') {
-        window.r88RefreshTimestamps();
-      }
-    }
-
-    async function fetchCustomerNotifs() {
+  if (markReadBtn) {
+    markReadBtn.addEventListener('click', async () => {
+      const fd = new FormData();
+      fd.append('action', 'mark_seen');
+      fd.append('csrf', markReadBtn.getAttribute('data-csrf') || '');
       try {
-        const res = await fetch('r88_notifications_api.php', { headers: { 'Accept': 'application/json' } });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && data.ok) renderNotifs(data);
+        await fetch('r88_notifications_api.php', { method: 'POST', body: fd });
+        fetchLiveAccountData();
       } catch (e) {}
-    }
-
-    function openNotifModal() {
-      notifModal.hidden = false;
-      notifModal.style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-      requestAnimationFrame(() => notifModal.classList.add('active'));
-      fetchCustomerNotifs();
-    }
-
-    function closeNotifModal() {
-      notifModal.classList.remove('active');
-      document.body.style.overflow = '';
-      setTimeout(() => {
-        if (!notifModal.classList.contains('active')) {
-          notifModal.hidden = true;
-          notifModal.style.display = 'none';
-        }
-      }, 220);
-    }
-
-    document.addEventListener('click', (e) => {
-      const trig = e.target.closest('[data-notif-open]');
-      if (!trig) return;
-      e.preventDefault();
-      openNotifModal();
     });
-
-    if (closeNotifBtn) closeNotifBtn.addEventListener('click', closeNotifModal);
-    notifModal.addEventListener('click', (e) => { if (e.target === notifModal) closeNotifModal(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !notifModal.hidden) closeNotifModal(); });
-
-    if (markReadBtn) {
-      markReadBtn.addEventListener('click', async () => {
-        const fd = new FormData();
-        fd.append('action', 'mark_seen');
-        fd.append('csrf', markReadBtn.getAttribute('data-csrf') || '');
-        try {
-          await fetch('r88_notifications_api.php', { method: 'POST', body: fd });
-          fetchCustomerNotifs();
-        } catch (e) {}
-      });
-    }
-
-    fetchCustomerNotifs();
-    setInterval(fetchCustomerNotifs, 15000);
   }
+
+  fetchLiveAccountData();
+  setInterval(fetchLiveAccountData, 15000);
 })();

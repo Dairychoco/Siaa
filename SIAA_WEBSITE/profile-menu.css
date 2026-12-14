@@ -396,13 +396,17 @@
 
 .profile-modal-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
   padding: 12px 20px 0;
 }
 
 .pm-tab {
-  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
   border: 1px solid #e3e1da;
   border-radius: 3px;
   background: #f4f3ef;
@@ -416,6 +420,195 @@
   background: #171b1e;
   border-color: #171b1e;
   color: #ffffff;
+}
+
+.pm-tab-badge[hidden] {
+  display: none;
+}
+
+.pm-tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d6a34d;
+  color: #171b1e;
+  font: 800 10px/18px "Manrope", sans-serif;
+  text-align: center;
+}
+
+.pm-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #a77a31;
+  font: 700 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+
+.pm-link-btn:hover {
+  text-decoration: underline;
+}
+
+/* TikTok Shop-Style 4-Icon Order Status Bar */
+.tt-status-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 12px 8px;
+  background: #faf9f6;
+  border: 1px solid #eceae4;
+  border-radius: 4px;
+  margin-bottom: 12px;
+}
+
+.tt-status-bar.compact {
+  margin-bottom: 0;
+}
+
+.tt-status-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #171b1e;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, transform 0.15s;
+}
+
+.tt-status-btn:hover {
+  background: #ffffff;
+  border-color: #e3e1da;
+}
+
+.tt-status-btn.active {
+  background: #ffffff;
+  border-color: #d6a34d;
+  box-shadow: 0 2px 10px rgba(214, 163, 77, 0.16);
+}
+
+.tt-ic-wrap {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1efe9;
+  color: #171b1e;
+}
+
+.tt-status-btn.active .tt-ic-wrap {
+  background: #171b1e;
+  color: #edc77f;
+}
+
+.tt-ic-wrap svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tt-count-badge[hidden] {
+  display: none;
+}
+
+.tt-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #d6a34d;
+  color: #171b1e;
+  font: 800 10px/17px "Manrope", sans-serif;
+  text-align: center;
+  border: 2px solid #ffffff;
+}
+
+.tt-label {
+  font: 700 11px/1.2 "DM Sans", sans-serif;
+  color: #3f474d;
+  text-align: center;
+}
+
+.tt-status-btn.active .tt-label {
+  color: #171b1e;
+}
+
+.tt-orders-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tt-all-pill {
+  padding: 5px 12px;
+  border: 1px solid #d7d4cc;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #687178;
+  font: 700 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+
+.tt-all-pill.active {
+  background: #171b1e;
+  border-color: #171b1e;
+  color: #edc77f;
+}
+
+.tt-new-order-link {
+  font: 700 11px "DM Sans", sans-serif;
+  color: #a77a31;
+  text-decoration: none;
+}
+
+.tt-new-order-link:hover {
+  text-decoration: underline;
+}
+
+.tt-orders-list {
+  display: grid;
+  gap: 10px;
+  max-height: 44vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.track-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #e6e3db;
+}
+
+.track-pay-pill {
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: #efede7;
+  color: #4d555c;
+  font: 700 10px "DM Sans", sans-serif;
+}
+
+.track-total {
+  font: 800 13px "Manrope", sans-serif;
+  color: #171b1e;
 }
 
 .pm-panel {
@@ -607,4 +800,79 @@
   border-color: #a77a31;
   background: #ffffff;
   box-shadow: 0 0 0 3px rgba(214, 163, 77, 0.2);
+}
+
+@media (max-width: 600px) {
+  .profile-avatar-btn,
+  .notif-bell-btn {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    font-size: 13px;
+  }
+
+  .notif-bell-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .profile-modal-overlay {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .profile-modal-card {
+    max-height: 92dvh;
+    border-radius: 10px 10px 4px 4px;
+  }
+
+  .profile-modal-banner {
+    padding: 18px 46px 16px 16px;
+    gap: 12px;
+  }
+
+  .profile-modal-avatar {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+    font-size: 18px;
+  }
+
+  .profile-modal-banner h2 {
+    font-size: 15px;
+  }
+
+  .profile-modal-tabs {
+    padding: 10px 14px 0;
+  }
+
+  .pm-tab {
+    font-size: 11px;
+    padding: 9px 6px;
+  }
+
+  .pm-panel {
+    padding: 14px 14px 18px;
+  }
+
+  .tt-status-bar {
+    gap: 4px;
+    padding: 10px 4px;
+  }
+
+  .tt-label {
+    font-size: 10px;
+  }
+
+  .pm-quick-links {
+    flex-direction: column;
+  }
+
+  .pm-quick-links .pm-btn {
+    width: 100%;
+  }
+
+  .pm-field input {
+    font-size: 16px;
+  }
 }
