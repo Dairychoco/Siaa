@@ -582,7 +582,8 @@ footer {
     padding: 42px 16px;
   }
 
-  .order-grid {
+  .order-grid,
+  .order-field-row {
     grid-template-columns: 1fr;
   }
 }
