@@ -255,6 +255,8 @@
   const cartDrawer = document.getElementById('cartDrawer');
   const cartDrawerTitle = document.getElementById('cartDrawerTitle');
   const cartBadge = document.getElementById('cartBadge');
+  const fabCartBtn = document.getElementById('floatingCartFab');
+  const fabCartBadge = document.getElementById('fabCartBadge');
   const floatingBar = document.getElementById('floatingCartBar');
   const floatingCount = document.getElementById('floatingCartCount');
   const floatingUnits = document.getElementById('floatingCartUnits');
@@ -269,12 +271,17 @@
   }
 
   function renderCart() {
-    // Update persistent Cart badge & floating bar from actual cart
+    // Update persistent Cart badge, floating FAB, & floating bar from actual cart
     const cartCount = cart.length;
     const cartUnits = cart.reduce((s, i) => s + i.qty, 0);
+    const cartTotal = cart.reduce((s, i) => s + (Number(i.price || 0) * i.qty), 0);
     if (cartBadge) cartBadge.textContent = String(cartCount);
+    if (fabCartBadge) fabCartBadge.textContent = String(cartCount);
+    if (fabCartBtn) fabCartBtn.hidden = cartCount > 0;
     if (floatingBar) floatingBar.hidden = cartCount === 0;
-    if (floatingCount) floatingCount.textContent = cartCount + (cartCount === 1 ? ' product in cart' : ' products in cart');
+    if (floatingCount) {
+      floatingCount.textContent = cartCount + (cartCount === 1 ? ' item' : ' items') + (cartTotal > 0 ? ' · ' + formatPeso(cartTotal) : '');
+    }
     if (floatingUnits) floatingUnits.textContent = cartUnits + (cartUnits === 1 ? ' total unit' : ' total units');
 
     // Render active checkout items (Direct Order item OR Cart items)

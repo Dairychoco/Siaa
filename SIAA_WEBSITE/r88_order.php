@@ -383,13 +383,20 @@ foreach ($orderCategories as $category => $groups) {
       <p class="order-no-match" id="shopNoMatch" hidden>No products match your search or category filter.</p>
     <?php endif; ?>
 
-    <!-- Floating Bottom Cart Bar (appears when items are in cart) -->
+    <!-- Always-Visible Floating Cart Button (visible while scrolling when cart is empty) -->
+    <button type="button" class="floating-cart-fab" id="floatingCartFab" onclick="openCartDrawer()" aria-label="Open shopping cart">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>
+      <span>Cart</span>
+      <span class="cart-badge" id="fabCartBadge">0</span>
+    </button>
+
+    <!-- Floating Bottom Cart Checkout Bar (appears when 1+ items are in cart) -->
     <div class="floating-cart-bar" id="floatingCartBar" hidden>
       <div class="floating-cart-info">
         <strong id="floatingCartCount">0 items in cart</strong>
         <small id="floatingCartUnits">0 total units</small>
       </div>
-      <button type="button" class="btn primary" onclick="openCartDrawer()">Review Cart &amp; Checkout ↗</button>
+      <button type="button" class="btn primary floating-cart-cta" onclick="openCartDrawer()">Review Cart &amp; Checkout ↗</button>
     </div>
 
     <!-- Shopee-Style Bottom Slide-Up Product Sheet -->
