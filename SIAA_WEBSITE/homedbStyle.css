@@ -963,12 +963,51 @@ a {
 footer,
 body.adm-body footer {
   margin-top: 0;
-  padding: 22px clamp(20px, 5vw, 72px);
+  padding: 20px clamp(20px, 5vw, 72px);
   font-size: 12px;
-  text-align: center;
   color: var(--muted);
   background: var(--white);
   border-top: 1px solid #eceae4;
+}
+
+.adm-footer-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adm-footer-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-footer-social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.adm-footer-social a:hover {
+  color: var(--gold-deep);
+}
+
+.adm-footer-social svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.adm-footer-sep {
+  color: #cbc7bc;
 }
 
 /* ---------- Responsive ---------- */
