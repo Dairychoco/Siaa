@@ -80,7 +80,44 @@ $catAlias = [
     'roof' => 'Roof', 'roofing' => 'Roof',
     'glass' => 'Glass',
     'aluminum' => 'Aluminum', 'aluminium' => 'Aluminum',
+    'stainless' => 'Stainless',
 ];
+
+// Match an inventory item name/category to its local product photo in Products/
+function productImagePath(string $name, string $category = ''): string {
+    $n = strtolower(trim($name));
+    if (strpos($n, 'wpc') !== false) {
+        if (strpos($n, '27') !== false) return 'Products/wpc-panel-27mm.jpg';
+        if (strpos($n, '24') !== false) return 'Products/wpc-panel-24mm.jpg';
+        if (strpos($n, '14') !== false) return 'Products/wpc-panel-14mm.jpg';
+        return 'Products/wpc-panel-9mm.jpg';
+    }
+    if (strpos($n, 'pvc ceiling') !== false) {
+        if (strpos($n, '10') !== false) return 'Products/pvc-ceiling-10.jpg';
+        return 'Products/pvc-ceiling-8.jpg';
+    }
+    if (strpos($n, 'twin wall') !== false) return 'Products/twin-wall-polycarbonate.jpg';
+    if (strpos($n, 'embossed') !== false) return 'Products/solid-polycarbonate-embossed.jpg';
+    if (strpos($n, 'solid polycarbonate') !== false) {
+        if (strpos($n, '4.5') !== false) return 'Products/solid-polycarbonate-45mm.jpg';
+        if (strpos($n, '3mm') !== false) return 'Products/solid-polycarbonate-3mm.jpg';
+        return 'Products/solid-polycarbonate-2mm.jpg';
+    }
+    if (strpos($n, 'corrugated') !== false) return 'Products/corrugated-sheet.jpg';
+    if (strpos($n, 'rib-type') !== false || strpos($n, 'rib type') !== false) return 'Products/rib-type-long-span.jpg';
+    if (strpos($n, 'tile-span') !== false || strpos($n, 'tile span') !== false) return 'Products/tile-span.jpg';
+    if (strpos($n, 'bended') !== false || strpos($n, 'flashing') !== false) return 'Products/bended-flashing.jpg';
+    if (strpos($n, 'stainless') !== false) return 'Products/stainless-sheet.jpg';
+    if (strpos($n, 'aluminum') !== false || strpos($n, 'h-profile') !== false || strpos($n, 'u clip') !== false) {
+        return 'Products/aluminum-profile.jpg';
+    }
+
+    $c = strtolower(trim($category));
+    if (strpos($c, 'glass') !== false) return 'pictureSiaa.jpg';
+    if (strpos($c, 'alum') !== false) return 'pictureSiaa3.jpg';
+    if (strpos($c, 'stain') !== false) return 'Products/stainless-sheet.jpg';
+    return 'pictureSiaa2.jpg';
+}
 
 function stockLabel(int $qty): array {
     if ($qty > 20) return ['In Stock', 'in'];

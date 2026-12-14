@@ -1,11 +1,11 @@
 <?php
 require_once __DIR__ . '/r88_bootstrap.php';
 
-$productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => []];
+$productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => [], 'Stainless' => []];
 if ($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT id, itemNumber, itemName, itemCateg, itemQuant
+            "SELECT id, itemNumber, itemName, itemDesc, itemCateg, itemQuant
              FROM tbl_inventoryinfo
              ORDER BY itemCateg, itemName"
         )->fetchAll();
@@ -75,8 +75,9 @@ $swatches = [
   <div class="category-tabs" role="tablist">
     <button type="button" class="active" data-cat="All">All Materials</button>
     <button type="button" data-cat="Roof">Roofing</button>
-    <button type="button" data-cat="Glass">Glass</button>
+    <button type="button" data-cat="Glass">Glass &amp; Polycarbonate</button>
     <button type="button" data-cat="Aluminum">Aluminum</button>
+    <button type="button" data-cat="Stainless">Stainless</button>
   </div>
 
   <?php
@@ -89,14 +90,30 @@ $swatches = [
     <div class="product-grid">
       <?php foreach ($items as $item):
           $qty = (int) ($item['itemQuant'] ?? 0);
+          $imgSrc = productImagePath((string)$item['itemName'], (string)$cat);
       ?>
       <article class="product-card" data-search="<?= e(strtolower($item['itemName'] . ' ' . $item['itemNumber'] . ' ' . $cat)) ?>">
-        <span class="swatch" style="background: <?= $swatches[$cat] ?>;"></span>
-        <h2><?= e($item['itemName']) ?></h2>
-        <p>SKU: <?= e($item['itemNumber']) ?> &middot; Category: <?= e($cat) ?></p>
-        <p style="margin-top:6px;font-weight:600;color:<?= $qty > 0 ? '#171b1e' : '#8a241c' ?>;">
-          <?= $qty > 0 ? "{$qty} units in stock" : "Out of stock" ?>
-        </p>
+        <div class="product-photo">
+          <img src="<?= e($imgSrc) ?>" alt="<?= e($item['itemName']) ?>" loading="lazy">
+          <span class="product-cat-tag"><?= e($cat) ?></span>
+        </div>
+        <div class="product-body">
+          <h2><?= e($item['itemName']) ?></h2>
+          <p class="product-sku">SKU: <?= e($item['itemNumber']) ?></p>
+          <?php if (!empty($item['itemDesc'])): ?>
+            <p class="product-desc"><?= e((string)$item['itemDesc']) ?></p>
+          <?php endif; ?>
+          <div class="product-foot">
+            <span class="stock-pill <?= $qty > 0 ? 'in' : 'out' ?>">
+              <?= $qty > 0 ? "{$qty} in stock" : "Out of stock" ?>
+            </span>
+            <?php if ($loggedIn): ?>
+              <a class="order-mini-btn" href="r88_order.php">Order ↗</a>
+            <?php else: ?>
+              <a class="order-mini-btn" href="r88_order.php" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Order ↗</a>
+            <?php endif; ?>
+          </div>
+        </div>
       </article>
       <?php endforeach; ?>
     </div>
