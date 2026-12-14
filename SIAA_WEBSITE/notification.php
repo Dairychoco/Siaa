@@ -14,6 +14,12 @@ const NOTIF_ORDER_LIMIT = 20;
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
+if (!is_array($_SESSION['notif_read'] ?? null)) {
+    $_SESSION['notif_read'] = [];
+}
+if (!is_array($_SESSION['notif_dismissed'] ?? null)) {
+    $_SESSION['notif_dismissed'] = [];
+}
 
 function notifEsc($s): string {
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
@@ -36,33 +42,58 @@ function timeAgo(string $value): string {
     return floor($diff / 86400) . " days ago";
 }
 
-function shorten(string $s, int $max): string {
-    $s = trim(preg_replace('/\s+/', ' ', $s));
-    return mb_strlen($s) > $max ? mb_substr($s, 0, $max - 1) . '…' : $s;
-}
+// ----------------------------------------------------------
+// Actions: View single alert (marks read & redirects), Dismiss/Delete alert, Delete inquiry
+// ----------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $act = (string)($_POST['action'] ?? '');
 
-// ----------------------------------------------------------
-// Actions (Delete inquiry or Mark all alerts as read)
-// ----------------------------------------------------------
-if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_inquiry') {
-    $flash = ['type' => 'err', 'msg' => 'Invalid request. Please try again.'];
-    if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
-        $delId = (int)($_POST['id'] ?? 0);
-        if ($delId > 0) {
-            try {
-                $stmt = $pdo->prepare("DELETE FROM tbl_contact_messages WHERE id = ?");
-                $stmt->execute([$delId]);
-                $flash = $stmt->rowCount() > 0
-                    ? ['type' => 'ok', 'msg' => 'Inquiry deleted.']
-                    : ['type' => 'err', 'msg' => 'Inquiry not found.'];
-            } catch (PDOException $e) {
-                $flash = ['type' => 'err', 'msg' => 'Unable to delete inquiry right now.'];
+    if ($act === 'view_alert' && hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        $key  = trim((string)($_POST['key'] ?? ''));
+        $dest = trim((string)($_POST['dest'] ?? 'order.php'));
+        if ($key !== '' && !in_array($key, $_SESSION['notif_read'], true)) {
+            $_SESSION['notif_read'][] = $key;
+        }
+        $safeDest = in_array($dest, ['order.php', 'inventory.php'], true) ? $dest : 'notification.php';
+        header("Location: " . $safeDest);
+        exit;
+    }
+
+    if ($act === 'dismiss_alert' && hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        $key = trim((string)($_POST['key'] ?? ''));
+        if ($key !== '') {
+            if (!in_array($key, $_SESSION['notif_dismissed'], true)) {
+                $_SESSION['notif_dismissed'][] = $key;
+            }
+            if (!in_array($key, $_SESSION['notif_read'], true)) {
+                $_SESSION['notif_read'][] = $key;
+            }
+            $_SESSION['notif_flash'] = ['type' => 'ok', 'msg' => 'Notification removed.'];
+        }
+        header("Location: notification.php");
+        exit;
+    }
+
+    if ($pdo && $act === 'delete_inquiry') {
+        $flash = ['type' => 'err', 'msg' => 'Invalid request. Please try again.'];
+        if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+            $delId = (int)($_POST['id'] ?? 0);
+            if ($delId > 0) {
+                try {
+                    $stmt = $pdo->prepare("DELETE FROM tbl_contact_messages WHERE id = ?");
+                    $stmt->execute([$delId]);
+                    $flash = $stmt->rowCount() > 0
+                        ? ['type' => 'ok', 'msg' => 'Inquiry deleted.']
+                        : ['type' => 'err', 'msg' => 'Inquiry not found.'];
+                } catch (PDOException $e) {
+                    $flash = ['type' => 'err', 'msg' => 'Unable to delete inquiry right now.'];
+                }
             }
         }
+        $_SESSION['notif_flash'] = $flash;
+        header("Location: notification.php#inquiries");
+        exit;
     }
-    $_SESSION['notif_flash'] = $flash;
-    header("Location: notification.php#inquiries");
-    exit;
 }
 
 $flash = $_SESSION['notif_flash'] ?? null;
@@ -75,11 +106,14 @@ $notifications = [];
 $inquiries = [];
 $emailInqCount = 0;
 $smsInqCount = 0;
+$orderAlertCount = 0;
+$stockAlertCount = 0;
 $dbError = false;
+
+$dismissedMap = array_flip($_SESSION['notif_dismissed']);
 
 if ($pdo) {
     try {
-        // Ensure contact table exists so inquiries section never fails before first message
         $pdo->exec(
             "CREATE TABLE IF NOT EXISTS tbl_contact_messages (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -104,24 +138,30 @@ if ($pdo) {
         )->fetchAll();
 
         foreach ($rows as $r) {
-            $qty  = (int) $r['itemQuant'];
-            $out  = ($qty <= 0);
-            $name = (string) $r['itemName'] . ' (SKU: ' . (string) $r['itemNumber'] . ')';
+            $qty = (int) $r['itemQuant'];
+            $out = ($qty <= 0);
+            $key = 'stock:' . (int) $r['id'] . ':' . ($out ? 'out' : 'low');
+            if (isset($dismissedMap[$key])) continue;
+
+            $stockAlertCount++;
             $notifications[] = [
-                'key'      => 'stock:' . (int) $r['id'] . ':' . ($out ? 'out' : 'low'),
+                'key'      => $key,
+                'category' => 'stock',
                 'type'     => $out ? 'danger' : 'warning',
                 'priority' => $out ? 0 : 1,
                 'sort'     => 0,
                 'title'    => $out ? 'Out of Stock' : 'Low Stock Alert',
-                'message'  => $out ? "$name is out of stock." : "$name is down to $qty unit" . ($qty === 1 ? '' : 's') . '.',
+                'headline' => (string) $r['itemName'],
+                'sub'      => 'SKU: ' . (string) $r['itemNumber'] . ' · ' . ($out ? '0 units remaining' : $qty . ' unit' . ($qty === 1 ? '' : 's') . ' left'),
                 'time'     => 'Needs restock',
+                'ts'       => 0,
                 'link'     => 'inventory.php',
             ];
         }
 
-        // 2) Recent customer orders
+        // 2) Recent customer orders (cleanly separated from raw Notes dump)
         $stmt = $pdo->prepare(
-            "SELECT id, orderID, orderName, orderDetails, `date`
+            "SELECT id, orderID, orderName, orderDetails, `date`, orderTotal, paymentMethod, orderStatus
              FROM tbl_orderinfo
              WHERE `date` >= ?
              ORDER BY id DESC
@@ -130,15 +170,27 @@ if ($pdo) {
         $stmt->execute([date('Y-m-d', strtotime('-' . NOTIF_ORDER_DAYS . ' days'))]);
 
         foreach ($stmt->fetchAll() as $o) {
+            $key = 'order:' . (int) $o['id'];
+            if (isset($dismissedMap[$key])) continue;
+
             $ordTs = !empty($o['date']) ? (int)strtotime((string)$o['date']) : 0;
+            $itemBlock = explode("\n\nNotes:", trim((string)$o['orderDetails']))[0];
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $itemBlock))));
+            $firstItem = $lines ? preg_replace('/\s*@\s*PHP\s*[0-9,]+\.\d{2}/i', '', $lines[0]) : 'Material order';
+            $extra = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
+            $amt = (float)($o['orderTotal'] ?? 0);
+            $pay = trim((string)($o['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
+
+            $orderAlertCount++;
             $notifications[] = [
-                'key'      => 'order:' . (int) $o['id'],
+                'key'      => $key,
+                'category' => 'order',
                 'type'     => 'success',
                 'priority' => 2,
                 'sort'     => (int) $o['id'],
-                'title'    => 'New Order Received',
-                'message'  => (string) $o['orderName'] . ' placed order ' . (string) $o['orderID']
-                              . ': ' . shorten((string) $o['orderDetails'], 120),
+                'title'    => 'New Order · ' . (string)$o['orderID'],
+                'headline' => (string)$o['orderName'] . ' — ' . $firstItem . $extra,
+                'sub'      => ($amt > 0 ? '₱' . number_format($amt, 2) . ' · ' : '') . $pay,
                 'time'     => timeAgo((string) $o['date']),
                 'ts'       => $ordTs,
                 'link'     => 'order.php',
@@ -171,13 +223,13 @@ $currentKeys = array_column($notifications, 'key');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_read'])) {
     if (hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''))) {
-        $_SESSION['notif_read'] = $currentKeys;
+        $_SESSION['notif_read'] = array_values(array_unique(array_merge($_SESSION['notif_read'], $currentKeys)));
     }
     header("Location: notification.php");
     exit;
 }
 
-$read = array_values(array_intersect($_SESSION['notif_read'] ?? [], $currentKeys));
+$read = array_values(array_intersect($_SESSION['notif_read'], $currentKeys));
 foreach ($notifications as &$n) {
     $n['unread'] = !in_array($n['key'], $read, true);
 }
@@ -194,7 +246,11 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#171b1e">
     <title><?= notifEsc($pageTitle) ?> · R88 Trading</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="homedbStyle.css?v=<?= (int) @filemtime(__DIR__ . '/homedbStyle.css') ?>">
 </head>
 <body class="adm-body">
@@ -207,10 +263,10 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
         <div>
             <span class="adm-kicker"><span class="adm-kicker-line"></span> R88 TRADING / INBOX &amp; ALERTS</span>
             <h1>Notifications &amp; Inquiries</h1>
-            <p><?= $unreadCount > 0 ? $unreadCount . ' unread system alerts' : 'All alerts read' ?> &middot; <?= count($inquiries) ?> customer inquiries (<?= $emailInqCount ?> Email, <?= $smsInqCount ?> SMS)</p>
+            <p><?= $unreadCount > 0 ? $unreadCount . ' unread system alert' . ($unreadCount === 1 ? '' : 's') : 'All alerts read' ?> &middot; <?= count($inquiries) ?> customer inquiries (<?= $emailInqCount ?> Email, <?= $smsInqCount ?> SMS)</p>
         </div>
         <div class="adm-top-actions">
-            <a href="#inquiries" class="adm-btn alt">Jump to Inquiries (<?= count($inquiries) ?>)</a>
+            <a href="#inquiries" class="adm-btn alt">Customer Inquiries (<?= count($inquiries) ?>)</a>
             <form method="POST" action="">
                 <input type="hidden" name="csrf" value="<?= notifEsc($_SESSION['csrf']) ?>">
                 <button type="submit" name="mark_read" class="adm-btn"<?= $unreadCount === 0 ? ' disabled' : '' ?>>Mark all alerts read</button>
@@ -221,6 +277,92 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
     <?php if ($flash): ?>
         <div class="adm-flash <?= notifEsc($flash['type']) ?>" role="alert"><?= notifEsc($flash['msg']) ?></div>
     <?php endif; ?>
+
+    <!-- System Alerts (Orders & Stock) -->
+    <section class="adm-card" style="margin-bottom:24px;">
+        <div class="adm-card-h">
+            <div>
+                <h2>System Alerts <span class="adm-count" id="alertCount">(<?= count($notifications) ?>)</span></h2>
+                <p class="adm-card-sub">Viewing or deleting an alert automatically reduces the unread badge in the top bar.</p>
+            </div>
+        </div>
+
+        <div class="adm-filter-bar" role="tablist" aria-label="Filter alerts by category">
+            <button type="button" class="adm-pill active" data-alert-filter="all" role="tab" aria-selected="true">
+                All Alerts <span><?= count($notifications) ?></span>
+            </button>
+            <button type="button" class="adm-pill" data-alert-filter="order" role="tab" aria-selected="false">
+                New Orders <span><?= $orderAlertCount ?></span>
+            </button>
+            <button type="button" class="adm-pill" data-alert-filter="stock" role="tab" aria-selected="false">
+                Stock Alerts <span><?= $stockAlertCount ?></span>
+            </button>
+        </div>
+
+        <div class="adm-table-wrap">
+            <?php if ($dbError): ?>
+                <div class="adm-empty">Unable to load system alerts right now.</div>
+            <?php elseif (empty($notifications)): ?>
+                <div class="adm-empty">All clear — no active system alerts right now.</div>
+            <?php else: ?>
+                <table id="alertsTable">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Alert Details</th>
+                            <th>Timestamp</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($notifications as $n): ?>
+                        <tr class="<?= $n['unread'] ? 'adm-unread' : '' ?>" data-alert-cat="<?= notifEsc($n['category']) ?>">
+                            <td class="adm-nowrap">
+                                <span class="adm-badge <?= notifEsc($n['type']) ?>">
+                                    <?= $n['category'] === 'order' ? 'Order' : ($n['type'] === 'danger' ? 'Out of Stock' : 'Low Stock') ?>
+                                </span>
+                            </td>
+                            <td>
+                                <strong>
+                                    <?= notifEsc($n['title']) ?>
+                                    <?php if ($n['unread']): ?><span class="adm-new-tag">&bull; NEW</span><?php endif; ?>
+                                </strong>
+                                <div class="adm-meta-line" style="color:#171b1e;"><?= notifEsc($n['headline']) ?></div>
+                                <span class="adm-sub"><?= notifEsc($n['sub']) ?></span>
+                            </td>
+                            <td class="adm-nowrap">
+                                <?php if (!empty($n['ts'])): ?>
+                                    <strong data-live-ts="<?= (int)$n['ts'] ?>"><?= notifEsc($n['time']) ?></strong>
+                                    <span class="adm-sub"><?= notifEsc(date('M j, Y · g:i A', (int)$n['ts'])) ?></span>
+                                <?php else: ?>
+                                    <span class="adm-sub"><?= notifEsc($n['time']) ?></span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="adm-nowrap">
+                                <div class="adm-actions">
+                                    <form method="post" action="notification.php" style="margin:0;">
+                                        <input type="hidden" name="csrf" value="<?= notifEsc($_SESSION['csrf']) ?>">
+                                        <input type="hidden" name="action" value="view_alert">
+                                        <input type="hidden" name="key" value="<?= notifEsc($n['key']) ?>">
+                                        <input type="hidden" name="dest" value="<?= notifEsc($n['link']) ?>">
+                                        <button type="submit" class="adm-btn alt sm">View</button>
+                                    </form>
+                                    <form method="post" action="notification.php" style="margin:0;">
+                                        <input type="hidden" name="csrf" value="<?= notifEsc($_SESSION['csrf']) ?>">
+                                        <input type="hidden" name="action" value="dismiss_alert">
+                                        <input type="hidden" name="key" value="<?= notifEsc($n['key']) ?>">
+                                        <button type="submit" class="adm-btn red sm">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <div class="adm-empty" id="noAlertRows" style="display:none">No alerts in this category.</div>
+            <?php endif; ?>
+        </div>
+    </section>
 
     <!-- Customer Inquiries (Email & SMS from r88_contact.php) -->
     <section class="adm-card" id="inquiries">
@@ -264,48 +406,39 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
                     </thead>
                     <tbody>
                     <?php foreach ($inquiries as $inq):
-                        $ch = ($inq['channel'] ?? 'email') === 'sms' ? 'sms' : 'email';
-                        $ref = sprintf('INQ-%04d', (int)$inq['id']);
-                        $searchVal = strtolower(
-                            $ref . ' ' .
-                            ($inq['sender_name'] ?? '') . ' ' .
-                            ($inq['contact_value'] ?? '') . ' ' .
-                            ($inq['topic'] ?? '') . ' ' .
-                            ($inq['message'] ?? '')
+                        $isSms = (($inq['channel'] ?? 'email') === 'sms');
+                        $ref   = sprintf('INQ-%04d', (int)$inq['id']);
+                        $ts    = !empty($inq['created_at']) ? (int)strtotime((string)$inq['created_at']) : 0;
+                        $searchBlob = strtolower(
+                            $ref . ' ' . ($inq['channel'] ?? '') . ' ' .
+                            ($inq['sender_name'] ?? '') . ' ' . ($inq['contact_value'] ?? '') . ' ' .
+                            ($inq['topic'] ?? '') . ' ' . ($inq['message'] ?? '')
                         );
                     ?>
-                        <tr data-channel="<?= $ch ?>" data-search="<?= notifEsc($searchVal) ?>">
+                        <tr data-channel="<?= $isSms ? 'sms' : 'email' ?>" data-search="<?= notifEsc($searchBlob) ?>">
                             <td class="adm-nowrap">
-                                <span class="adm-badge <?= $ch === 'email' ? 'admin' : 'user' ?>">
-                                    <?= $ch === 'email' ? 'Email' : 'SMS' ?>
-                                </span>
+                                <span class="adm-badge <?= $isSms ? 'warning' : 'admin' ?>"><?= $isSms ? 'SMS' : 'EMAIL' ?></span>
                                 <span class="adm-sub"><?= notifEsc($ref) ?></span>
                             </td>
                             <td class="adm-nowrap">
                                 <strong><?= notifEsc($inq['sender_name']) ?></strong>
                                 <span class="adm-sub"><?= notifEsc($inq['contact_value']) ?></span>
                             </td>
-                            <td class="adm-details">
+                            <td>
                                 <strong><?= notifEsc($inq['topic']) ?></strong>
-                                <span class="adm-sub" style="white-space:pre-line;"><?= notifEsc($inq['message']) ?></span>
-                            </td>
-                            <td class="adm-count adm-nowrap" title="<?= notifEsc((string)$inq['created_at']) ?>">
-                                <?php $inqTs = !empty($inq['created_at']) ? (int)strtotime((string)$inq['created_at']) : 0; ?>
-                                <strong data-live-ts="<?= $inqTs ?>"><?= notifEsc(timeAgo((string)$inq['created_at'])) ?></strong>
-                                <span class="adm-sub"><?= $inqTs ? notifEsc(date('M j, Y · g:i A', $inqTs)) : '' ?></span>
+                                <div class="adm-sub" style="white-space:normal;max-width:460px;"><?= notifEsc($inq['message']) ?></div>
                             </td>
                             <td class="adm-nowrap">
-                                <div class="adm-actions">
-                                    <?php if ($ch === 'email'): ?>
-                                        <a href="mailto:<?= rawurlencode((string)$inq['contact_value']) ?>?subject=<?= rawurlencode('Re: ' . (string)$inq['topic'] . ' (' . $ref . ')') ?>" class="adm-btn alt sm">Reply</a>
-                                    <?php endif; ?>
-                                    <form method="post" action="notification.php" onsubmit="return confirm('Delete inquiry <?= notifEsc($ref) ?>?');">
-                                        <input type="hidden" name="csrf" value="<?= notifEsc($_SESSION['csrf']) ?>">
-                                        <input type="hidden" name="action" value="delete_inquiry">
-                                        <input type="hidden" name="id" value="<?= (int)$inq['id'] ?>">
-                                        <button type="submit" class="adm-btn red sm">Delete</button>
-                                    </form>
-                                </div>
+                                <strong data-live-ts="<?= $ts ?>"><?= notifEsc(timeAgo((string)$inq['created_at'])) ?></strong>
+                                <span class="adm-sub"><?= $ts ? notifEsc(date('M j, Y · g:i A', $ts)) : '' ?></span>
+                            </td>
+                            <td class="adm-nowrap">
+                                <form method="post" action="notification.php" onsubmit="return confirm('Delete inquiry <?= notifEsc($ref) ?>?');" style="margin:0;">
+                                    <input type="hidden" name="csrf" value="<?= notifEsc($_SESSION['csrf']) ?>">
+                                    <input type="hidden" name="action" value="delete_inquiry">
+                                    <input type="hidden" name="id" value="<?= (int)$inq['id'] ?>">
+                                    <button type="submit" class="adm-btn red sm">Delete</button>
+                                </form>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -316,101 +449,72 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
         </div>
     </section>
 
-    <!-- System Alerts (Low stock + Recent orders) -->
-    <section class="adm-card">
-        <div class="adm-card-h">
-            <h2>System Alerts <span class="adm-count">(<?= count($notifications) ?>)</span></h2>
-        </div>
-        <div class="adm-table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th>Alert Title &amp; Description</th>
-                        <th>Timestamp</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if ($dbError): ?>
-                    <tr><td colspan="4" class="adm-empty">Unable to load notifications. Please check the database connection.</td></tr>
-                    <?php elseif (empty($notifications)): ?>
-                    <tr><td colspan="4" class="adm-empty">All clear. No important alerts right now.</td></tr>
-                    <?php endif; ?>
-
-                    <?php foreach ($notifications as $note): ?>
-                    <tr<?= $note['unread'] ? ' class="adm-unread"' : '' ?>>
-                        <td>
-                            <?php if ($note['type'] === 'danger'): ?>
-                                <span class="adm-badge danger">Out of Stock</span>
-                            <?php elseif ($note['type'] === 'warning'): ?>
-                                <span class="adm-badge warning">Low Stock</span>
-                            <?php else: ?>
-                                <span class="adm-badge success">New Order</span>
-                            <?php endif; ?>
-                        </td>
-                        <td class="adm-details">
-                            <strong><?= notifEsc($note['title']) ?></strong>
-                            <?php if ($note['unread']): ?><span class="adm-new">&#9679; NEW</span><?php endif; ?>
-                            <span class="adm-sub"><?= notifEsc($note['message']) ?></span>
-                        </td>
-                        <td class="adm-count adm-nowrap">
-                            <?php if (!empty($note['ts'])): ?>
-                                <strong data-live-ts="<?= (int)$note['ts'] ?>"><?= notifEsc($note['time']) ?></strong>
-                            <?php else: ?>
-                                <?= notifEsc($note['time']) ?>
-                            <?php endif; ?>
-                        </td>
-                        <td><a href="<?= notifEsc($note['link']) ?>" class="adm-btn alt sm">View</a></td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
 </main>
 
 <script>
 (function () {
-    var search = document.getElementById('inqSearch');
-    var pills = document.querySelectorAll('[data-inq-filter]');
-    var rows = document.querySelectorAll('#inquiriesTable tbody tr');
-    var countEl = document.getElementById('inqCount');
-    var emptyEl = document.getElementById('noInqRows');
-    if (!rows.length) return;
+    // Filter System Alerts
+    var alertBtns = document.querySelectorAll('[data-alert-filter]');
+    var alertRows = document.querySelectorAll('#alertsTable tbody tr');
+    var alertCount = document.getElementById('alertCount');
+    var noAlertRows = document.getElementById('noAlertRows');
 
-    var activeCh = 'all';
-
-    function apply() {
-        var term = search ? search.value.trim().toLowerCase() : '';
-        var shown = 0;
-        rows.forEach(function (r) {
-            var okCh = activeCh === 'all' || r.dataset.channel === activeCh;
-            var okSearch = !term || (r.dataset.search || '').indexOf(term) !== -1;
-            var ok = okCh && okSearch;
-            r.style.display = ok ? '' : 'none';
-            if (ok) shown++;
-        });
-        if (countEl) countEl.textContent = '(' + shown + ' of ' + rows.length + ')';
-        if (emptyEl) emptyEl.style.display = shown ? 'none' : 'block';
-    }
-
-    pills.forEach(function (btn) {
+    alertBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
-            activeCh = btn.dataset.inqFilter || 'all';
-            pills.forEach(function (p) {
-                var act = p === btn;
-                p.classList.toggle('active', act);
-                p.setAttribute('aria-selected', String(act));
+            var cat = btn.getAttribute('data-alert-filter') || 'all';
+            alertBtns.forEach(function (b) {
+                var act = b === btn;
+                b.classList.toggle('active', act);
+                b.setAttribute('aria-selected', String(act));
             });
-            apply();
+            var shown = 0;
+            alertRows.forEach(function (tr) {
+                var ok = cat === 'all' || tr.getAttribute('data-alert-cat') === cat;
+                tr.style.display = ok ? '' : 'none';
+                if (ok) shown++;
+            });
+            if (alertCount) alertCount.textContent = '(' + shown + ')';
+            if (noAlertRows) noAlertRows.style.display = shown === 0 ? '' : 'none';
         });
     });
 
-    if (search) search.addEventListener('input', apply);
-    apply();
+    // Filter Customer Inquiries
+    var inqSearch = document.getElementById('inqSearch');
+    var inqBtns = document.querySelectorAll('[data-inq-filter]');
+    var inqRows = document.querySelectorAll('#inquiriesTable tbody tr');
+    var inqCount = document.getElementById('inqCount');
+    var noInqRows = document.getElementById('noInqRows');
+    var activeChannel = 'all';
+
+    function filterInqs() {
+        var q = inqSearch ? inqSearch.value.trim().toLowerCase() : '';
+        var shown = 0;
+        inqRows.forEach(function (tr) {
+            var ch = tr.getAttribute('data-channel') || 'email';
+            var hay = tr.getAttribute('data-search') || '';
+            var ok = (activeChannel === 'all' || ch === activeChannel) && (!q || hay.indexOf(q) !== -1);
+            tr.style.display = ok ? '' : 'none';
+            if (ok) shown++;
+        });
+        if (inqCount) inqCount.textContent = '(' + shown + ')';
+        if (noInqRows) noInqRows.style.display = shown === 0 ? '' : 'none';
+    }
+
+    inqBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            activeChannel = btn.getAttribute('data-inq-filter') || 'all';
+            inqBtns.forEach(function (b) {
+                var act = b === btn;
+                b.classList.toggle('active', act);
+                b.setAttribute('aria-selected', String(act));
+            });
+            filterInqs();
+        });
+    });
+    if (inqSearch) inqSearch.addEventListener('input', filterInqs);
 })();
 </script>
 
-<?php require_once "footer.php"; ?>
+<?php include "footer.php"; ?>
+</body>
+</html>

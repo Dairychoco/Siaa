@@ -13,9 +13,22 @@ $activePage = $activePage ?? '';
 $admAlertCount = 0;
 if (isset($pdo) && $pdo instanceof PDO) {
     try {
-        $lowAlerts = (int)$pdo->query("SELECT COUNT(*) FROM tbl_inventoryinfo WHERE itemQuant <= 10")->fetchColumn();
-        $newOrders = (int)$pdo->query("SELECT COUNT(*) FROM tbl_orderinfo WHERE orderStatus = 'Order Received'")->fetchColumn();
-        $admAlertCount = $lowAlerts + $newOrders;
+        $readKeys      = is_array($_SESSION['notif_read'] ?? null) ? $_SESSION['notif_read'] : [];
+        $dismissedKeys = is_array($_SESSION['notif_dismissed'] ?? null) ? $_SESSION['notif_dismissed'] : [];
+        $ignoredKeys   = array_flip(array_merge($readKeys, $dismissedKeys));
+
+        $stRows = $pdo->query("SELECT id, itemQuant FROM tbl_inventoryinfo WHERE itemQuant <= 20")->fetchAll();
+        foreach ($stRows as $sr) {
+            $k = 'stock:' . (int)$sr['id'] . ':' . ((int)$sr['itemQuant'] <= 0 ? 'out' : 'low');
+            if (!isset($ignoredKeys[$k])) $admAlertCount++;
+        }
+
+        $ordStmt = $pdo->prepare("SELECT id FROM tbl_orderinfo WHERE `date` >= ? ORDER BY id DESC LIMIT 20");
+        $ordStmt->execute([date('Y-m-d', strtotime('-14 days'))]);
+        foreach ($ordStmt->fetchAll() as $or) {
+            $k = 'order:' . (int)$or['id'];
+            if (!isset($ignoredKeys[$k])) $admAlertCount++;
+        }
     } catch (PDOException $e) {
         $admAlertCount = 0;
     }

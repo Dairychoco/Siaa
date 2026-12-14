@@ -998,6 +998,88 @@ body.adm-body footer:not(.r88-footer) {
   line-height: 1;
 }
 
+/* Separated Order Details & Live Admin Status Controls */
+.adm-order-meta-time {
+  margin-top: 6px;
+}
+
+.adm-customer-cell {
+  min-width: 210px;
+}
+
+.adm-meta-line {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4d555c;
+}
+
+.adm-meta-line span {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.adm-units-sub {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.adm-price-val {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.adm-pay-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #f1efe9;
+  color: #4d555c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.adm-status-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.adm-status-select {
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  min-width: 132px;
+  cursor: pointer;
+}
+
+.adm-status-saved[hidden] {
+  display: none;
+}
+
+.adm-status-saved {
+  font-size: 10px;
+  font-weight: 700;
+  color: #1f6e43;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.adm-new-tag {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--gold-deep);
+  letter-spacing: 0.06em;
+}
+
 .adm-footer-inner {
   max-width: 1320px;
   margin: 0 auto;
