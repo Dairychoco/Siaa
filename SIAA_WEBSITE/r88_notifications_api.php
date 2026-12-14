@@ -11,14 +11,25 @@ if (empty($_SESSION['user_id']) || !$pdo) {
         'orders'       => [],
         'inquiries'    => [],
         'unread'       => 0,
+        'ordersUnread' => 0,
+        'totalUnits'   => 0,
+        'inquiryCount' => 0,
         'statusCounts' => [
-            'Order Received'     => 0,
-            'Processing'         => 0,
-            'Ready for Delivery' => 0,
-            'Completed'          => 0,
+            'Order Received' => 0,
+            'Processing'     => 0,
+            'To Receive'     => 0,
+            'Completed'      => 0,
         ],
     ]);
     exit;
+}
+
+function normalizeCustomerStatus(string $raw): string {
+    $s = trim($raw);
+    if ($s === 'Ready for Delivery' || $s === 'To Receive') return 'To Receive';
+    if ($s === 'Processing') return 'Processing';
+    if ($s === 'Completed') return 'Completed';
+    return 'Order Received';
 }
 
 $email = trim((string)($_SESSION['email'] ?? ''));
@@ -31,23 +42,32 @@ if ($email === '') {
     } catch (PDOException $e) {}
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_seen') {
-    if (hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = (string)($_POST['action'] ?? '');
+    if ($action === 'mark_seen') {
         $_SESSION['cust_notif_seen_ts'] = time();
+        echo json_encode(['ok' => true, 'unread' => 0]);
+        exit;
     }
-    echo json_encode(['ok' => true, 'unread' => 0]);
-    exit;
+    if ($action === 'mark_orders_seen') {
+        $_SESSION['cust_orders_seen_ts'] = time();
+        echo json_encode(['ok' => true, 'ordersUnread' => 0]);
+        exit;
+    }
 }
 
 $seenTs       = (int)($_SESSION['cust_notif_seen_ts'] ?? 0);
+$ordersSeenTs = (int)($_SESSION['cust_orders_seen_ts'] ?? 0);
 $orders       = [];
 $inquiries    = [];
 $unread       = 0;
+$ordersUnread = 0;
+$totalUnits   = 0;
 $statusCounts = [
-    'Order Received'     => 0,
-    'Processing'         => 0,
-    'Ready for Delivery' => 0,
-    'Completed'          => 0,
+    'Order Received' => 0,
+    'Processing'     => 0,
+    'To Receive'     => 0,
+    'Completed'      => 0,
 ];
 
 if ($email !== '') {
@@ -57,7 +77,7 @@ if ($email !== '') {
              FROM tbl_orderinfo
              WHERE LOWER(email) = LOWER(?)
              ORDER BY id DESC
-             LIMIT 25"
+             LIMIT 30"
         );
         $oStmt->execute([$email]);
         foreach ($oStmt->fetchAll() as $row) {
@@ -71,7 +91,11 @@ if ($email !== '') {
             $first      = $lines ? $lines[0] : 'Material order';
             $extra      = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
 
-            $status = trim((string)($row['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+            if (preg_match_all('/^(\d+)\s*x\s+/im', $itemBlock, $qm)) {
+                foreach ($qm[1] as $q) $totalUnits += (int)$q;
+            }
+
+            $status = normalizeCustomerStatus((string)($row['orderStatus'] ?? 'Order Received'));
             if (isset($statusCounts[$status])) {
                 $statusCounts[$status]++;
             }
@@ -79,8 +103,11 @@ if ($email !== '') {
             $paymentMethod = trim((string)($row['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
             $total         = (float)($row['orderTotal'] ?? 0);
 
-            $isNew = $activityTs > $seenTs;
-            if ($isNew) $unread++;
+            $isNewNotif = $activityTs > $seenTs;
+            if ($isNewNotif) $unread++;
+
+            $isNewOrderView = $activityTs > $ordersSeenTs;
+            if ($isNewOrderView) $ordersUnread++;
 
             $orders[] = [
                 'id'            => (int)$row['id'],
@@ -94,7 +121,7 @@ if ($email !== '') {
                 'ts'            => $activityTs,
                 'createdTs'     => $createdTs,
                 'dateLabel'     => $activityTs ? date('M j, Y · g:i A', $activityTs) : '',
-                'unread'        => $isNew,
+                'unread'        => $isNewNotif,
             ];
         }
     } catch (PDOException $e) {}
@@ -105,7 +132,7 @@ if ($email !== '') {
              FROM tbl_contact_messages
              WHERE LOWER(contact_value) = LOWER(?)
              ORDER BY id DESC
-             LIMIT 5"
+             LIMIT 10"
         );
         $iStmt->execute([$email]);
         foreach ($iStmt->fetchAll() as $row) {
@@ -119,6 +146,7 @@ if ($email !== '') {
                 'preview'   => mb_strimwidth((string)$row['message'], 0, 90, '…'),
                 'ts'        => $ts,
                 'dateLabel' => $ts ? date('M j, Y · g:i A', $ts) : '',
+                'shortDate' => $ts ? date('M j, Y', $ts) : '',
                 'unread'    => $isNew,
             ];
         }
@@ -129,6 +157,9 @@ echo json_encode([
     'ok'           => true,
     'serverTs'     => time(),
     'unread'       => $unread,
+    'ordersUnread' => $ordersUnread,
+    'totalUnits'   => $totalUnits,
+    'inquiryCount' => count($inquiries),
     'statusCounts' => $statusCounts,
     'orders'       => $orders,
     'inquiries'    => $inquiries,

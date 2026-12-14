@@ -14,11 +14,13 @@ $pmOrders = [];
 $pmUnits  = 0;
 $pmInqs   = [];
 $pmStatusCounts = [
-    'Order Received'     => 0,
-    'Processing'         => 0,
-    'Ready for Delivery' => 0,
-    'Completed'          => 0,
+    'Order Received' => 0,
+    'Processing'     => 0,
+    'To Receive'     => 0,
+    'Completed'      => 0,
 ];
+$pmOrdersSeenTs = (int)($_SESSION['cust_orders_seen_ts'] ?? 0);
+$pmOrdersUnread = 0;
 
 if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
     try {
@@ -44,9 +46,15 @@ if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
             $oStmt->execute([$pmEmail]);
             $pmOrders = $oStmt->fetchAll();
             foreach ($pmOrders as $o) {
-                $st = trim((string)($o['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+                $stRaw = trim((string)($o['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+                $st = ($stRaw === 'Ready for Delivery') ? 'To Receive' : $stRaw;
                 if (isset($pmStatusCounts[$st])) {
                     $pmStatusCounts[$st]++;
+                }
+                $cTs = !empty($o['date']) ? (int)strtotime((string)$o['date']) : 0;
+                $uTs = !empty($o['statusUpdatedAt']) ? (int)strtotime((string)$o['statusUpdatedAt']) : 0;
+                if (max($cTs, $uTs) > $pmOrdersSeenTs) {
+                    $pmOrdersUnread++;
                 }
                 if (preg_match_all('/^(\d+)\s*x\s+/im', (string)$o['orderDetails'], $m)) {
                     foreach ($m[1] as $q) $pmUnits += (int)$q;
@@ -68,7 +76,7 @@ if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
     }
 }
 
-$pmActiveCount = $pmStatusCounts['Order Received'] + $pmStatusCounts['Processing'] + $pmStatusCounts['Ready for Delivery'];
+$pmActiveCount = $pmOrdersUnread;
 $pmIsAdmin     = ($pmRole === 'admin');
 $pmEmailLow    = strtolower($pmEmail);
 $pmInitial     = strtoupper(substr($pmEmail !== '' ? $pmEmail : 'U', 0, 1));
@@ -89,7 +97,7 @@ $ttStatuses = [
         'label' => 'Processing',
         'svg'   => '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
     ],
-    'Ready for Delivery' => [
+    'To Receive' => [
         'label' => 'To Receive',
         'svg'   => '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
     ],
@@ -140,8 +148,8 @@ $ttStatuses = [
 
     <div class="profile-modal-stats">
       <div><strong id="pmStatOrders"><?= count($pmOrders) ?></strong><span>Total Orders</span></div>
-      <div><strong><?= number_format($pmUnits) ?></strong><span>Units Ordered</span></div>
-      <div><strong><?= count($pmInqs) ?></strong><span>Inquiries</span></div>
+      <div><strong id="pmStatUnits"><?= number_format($pmUnits) ?></strong><span>Units Ordered</span></div>
+      <div><strong id="pmStatInqs"><?= count($pmInqs) ?></strong><span>Inquiries</span></div>
     </div>
 
     <div class="profile-modal-tabs" role="tablist" aria-label="Profile sections">
@@ -181,6 +189,7 @@ $ttStatuses = [
           <h3>Recent Inquiries</h3>
           <a href="<?= $pmIsAdmin ? 'notification.php#inquiries' : 'r88_contact.php' ?>"><?= $pmIsAdmin ? 'All Inquiries ↗' : 'Contact Us ↗' ?></a>
         </div>
+        <div id="pmRecentInqsWrap">
         <?php if (!$pmInqs): ?>
           <p class="pm-empty">No inquiries sent from this email yet.</p>
         <?php else: ?>
@@ -198,6 +207,7 @@ $ttStatuses = [
             <?php endforeach; ?>
           </ul>
         <?php endif; ?>
+        </div>
       </div>
 
       <div class="pm-quick-links">
@@ -236,9 +246,10 @@ $ttStatuses = [
           <p class="pm-empty">You haven't placed any orders yet. Tap <strong>+ Place New Order</strong> to get started.</p>
         <?php else: ?>
           <?php
-            $steps = ['Order Received', 'Processing', 'Ready for Delivery', 'Completed'];
+            $steps = ['Order Received', 'Processing', 'To Receive', 'Completed'];
             foreach ($pmOrders as $o):
-                $status = trim((string)($o['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+                $statusRaw = trim((string)($o['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+                $status = ($statusRaw === 'Ready for Delivery') ? 'To Receive' : $statusRaw;
                 $stepIdx = array_search($status, $steps, true);
                 if ($stepIdx === false) $stepIdx = 0;
                 $isDone = ($status === 'Completed');
