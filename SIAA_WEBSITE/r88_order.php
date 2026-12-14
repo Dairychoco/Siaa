@@ -7,17 +7,21 @@ if (empty($_SESSION['csrf'])) {
 
 $orderErrors = [];
 $orderOld    = [
-    'orderName'  => '',
-    'email'      => !empty($loggedIn) ? (string)($_SESSION['email'] ?? '') : '',
-    'orderNotes' => '',
+    'orderName'       => '',
+    'email'           => !empty($loggedIn) ? (string)($_SESSION['email'] ?? '') : '',
+    'contactPhone'    => '',
+    'deliveryAddress' => '',
+    'orderNotes'      => '',
 ];
 $orderItems  = [];
 $orderDone   = trim((string) ($_GET['ordered'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
-    $orderOld['orderName']  = trim($_POST['orderName'] ?? '');
-    $orderOld['email']      = trim($_POST['email'] ?? '');
-    $orderOld['orderNotes'] = trim($_POST['orderNotes'] ?? '');
+    $orderOld['orderName']       = trim($_POST['orderName'] ?? '');
+    $orderOld['email']           = trim($_POST['email'] ?? '');
+    $orderOld['contactPhone']    = trim($_POST['contactPhone'] ?? '');
+    $orderOld['deliveryAddress'] = trim($_POST['deliveryAddress'] ?? '');
+    $orderOld['orderNotes']      = trim($_POST['orderNotes'] ?? '');
 
     if (!$loggedIn) {
         $orderErrors[] = "Please sign in or create an account before placing an order.";
@@ -26,10 +30,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             $orderErrors[] = "Your session expired. Please reload the page and try again.";
         }
         if ($orderOld['orderName'] === '' || mb_strlen($orderOld['orderName']) > 255) {
-            $orderErrors[] = "Please enter your name (up to 255 characters).";
+            $orderErrors[] = "Please enter your full name (up to 255 characters).";
         }
         if (!filter_var($orderOld['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($orderOld['email']) > 255) {
             $orderErrors[] = "Please enter a valid email address.";
+        }
+        $phoneDigits = preg_replace('/\D+/', '', $orderOld['contactPhone']);
+        if (strlen($phoneDigits) < 7 || strlen($phoneDigits) > 15) {
+            $orderErrors[] = "Please enter a valid contact number (7 to 15 digits).";
+        }
+        if (mb_strlen($orderOld['deliveryAddress']) < 8 || mb_strlen($orderOld['deliveryAddress']) > 400) {
+            $orderErrors[] = "Please enter your complete delivery address (at least 8 characters).";
         }
         if (mb_strlen($orderOld['orderNotes']) > 500) {
             $orderErrors[] = "Notes can be up to 500 characters.";
@@ -52,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             $orderErrors[] = "Each quantity must be a whole number of at least 1.";
         }
         if (!$orderItems && !$badQty) {
-            $orderErrors[] = "Please choose at least one product.";
+            $orderErrors[] = "Your cart is empty. Please add at least one product before submitting.";
         }
     }
 
@@ -93,9 +104,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     $orderErrors = array_merge($orderErrors, $stockErrors);
                 } else {
                     $details = implode("\n", $lines);
+                    $metaLines = [
+                        "Contact: " . $orderOld['contactPhone'],
+                        "Address: " . $orderOld['deliveryAddress'],
+                    ];
                     if ($orderOld['orderNotes'] !== '') {
-                        $details .= "\n\nNotes: " . $orderOld['orderNotes'];
+                        $metaLines[] = "Remarks: " . $orderOld['orderNotes'];
                     }
+                    $details .= "\n\nNotes: " . implode(" | ", $metaLines);
 
                     $stmt = $pdo->prepare(
                         "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`)
@@ -124,36 +140,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     }
 }
 
+// Load orderable inventory with descriptions for Shopee-style product sheet
 $orderable = [];
 if ($pdo) {
     try {
         $orderable = $pdo->query(
-            "SELECT id, itemNumber, itemName, itemCateg, itemQuant
+            "SELECT id, itemNumber, itemName, itemDesc, itemCateg, itemQuant
              FROM tbl_inventoryinfo
              WHERE itemQuant > 0
              ORDER BY itemCateg, itemName"
         )->fetchAll();
     } catch (PDOException $e) {
-        // Shows empty state
+        $orderable = [];
     }
 }
 
-$orderCategories = ['Glass' => [], 'Aluminum' => [], 'Roof' => []];
+$orderCategories = ['Glass' => [], 'Aluminum' => [], 'Roof' => [], 'Stainless' => []];
+$catalogProducts = [];
+
 foreach ($orderable as $product) {
     $category = $catAlias[strtolower(trim((string) ($product['itemCateg'] ?? '')))] ?? null;
-    if (!$category) continue;
-    $baseName = productDisplayName((string) ($product['itemName'] ?? ''));
-    $groupKey = strtolower($baseName);
+    if (!$category || !isset($orderCategories[$category])) continue;
+
+    $rawName  = (string) ($product['itemName'] ?? '');
+    $baseName = productDisplayName($rawName);
+    $groupKey = $category . '::' . strtolower($baseName);
+
     if (!isset($orderCategories[$category][$groupKey])) {
         $orderCategories[$category][$groupKey] = [
-            'name'     => $baseName,
-            'variants' => [],
+            'key'        => $groupKey,
+            'name'       => $baseName,
+            'category'   => $category,
+            'desc'       => trim((string)($product['itemDesc'] ?? '')) ?: 'Quality construction material from R88 Trading warehouse stock.',
+            'image'      => productImagePath($rawName, $category),
+            'totalStock' => 0,
+            'variants'   => [],
         ];
     }
-    $orderCategories[$category][$groupKey]['variants'][] = $product;
+
+    $qty = (int)($product['itemQuant'] ?? 0);
+    $orderCategories[$category][$groupKey]['totalStock'] += $qty;
+    $orderCategories[$category][$groupKey]['variants'][] = [
+        'id'    => (int)$product['id'],
+        'sku'   => (string)$product['itemNumber'],
+        'name'  => $rawName,
+        'qty'   => $qty,
+        'desc'  => trim((string)($product['itemDesc'] ?? '')),
+        'image' => productImagePath($rawName, $category),
+    ];
 }
+
 foreach ($orderCategories as $category => $groups) {
     $orderCategories[$category] = array_values($groups);
+    foreach ($orderCategories[$category] as $g) {
+        $catalogProducts[$g['key']] = $g;
+    }
 }
 ?>
 <!doctype html>
@@ -189,51 +230,60 @@ foreach ($orderCategories as $category => $groups) {
 </header>
 
 <main class="page-shell order-page">
-  <div class="page-heading">
+  <div class="page-heading order-top-bar">
     <div>
       <span class="eyebrow">R88 Trading Ordering</span>
       <h1>Place an Order</h1>
-      <p>Choose a material, select a product size, and send your request.</p>
+      <p>Tap any product to choose size &amp; quantity, add to cart, and complete your delivery address.</p>
     </div>
+    <?php if ($loggedIn): ?>
+      <button type="button" class="cart-trigger-btn" id="openCartBtn" onclick="openCartDrawer()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>
+        <span>Cart</span>
+        <span class="cart-badge" id="cartBadge">0</span>
+      </button>
+    <?php endif; ?>
   </div>
 
   <section class="order-steps" aria-label="How to order">
     <div class="order-step">
       <span class="step-num">01</span>
       <div>
-        <strong>Sign In to Your Account</strong>
-        <small>Sign in or create an account to reserve live warehouse stock.</small>
+        <strong>Browse Materials</strong>
+        <small>Filter by Glass, Aluminum, Roof, or Stainless.</small>
       </div>
     </div>
     <div class="order-step">
       <span class="step-num">02</span>
       <div>
-        <strong>Pick a Material Category</strong>
-        <small>Select Glass, Aluminum, or Roof from the tabs below.</small>
+        <strong>Tap Product &amp; Choose Size</strong>
+        <small>Slide-up sheet shows details, sizes, and stock.</small>
       </div>
     </div>
     <div class="order-step">
       <span class="step-num">03</span>
       <div>
-        <strong>Choose Size &amp; Quantity</strong>
-        <small>Pick your exact specification and enter the units needed.</small>
+        <strong>Add to Cart</strong>
+        <small>Pick quantity and add multiple items to your cart.</small>
       </div>
     </div>
     <div class="order-step">
       <span class="step-num">04</span>
       <div>
-        <strong>Review &amp; Submit</strong>
-        <small>Check your Selected Items, add notes, and get your Order ID.</small>
+        <strong>Enter Address &amp; Submit</strong>
+        <small>Add contact info &amp; delivery address to confirm.</small>
       </div>
     </div>
   </section>
 
   <?php if ($orderDone !== ''): ?>
-    <div class="notice success">Order received! Your order number is <strong><?= e($orderDone) ?></strong>.</div>
+    <div class="notice success" role="status">
+      <strong>Order received!</strong> Your order number is <strong><?= e($orderDone) ?></strong>. Our team will contact you to confirm delivery.
+    </div>
   <?php endif; ?>
 
   <?php if ($orderErrors): ?>
-    <div class="notice error">
+    <div class="notice error" role="alert">
       <?php foreach ($orderErrors as $err): ?>
         <div><?= e($err) ?></div>
       <?php endforeach; ?>
@@ -241,9 +291,9 @@ foreach ($orderCategories as $category => $groups) {
   <?php endif; ?>
 
   <?php if (!$loggedIn): ?>
-    <section class="notice" style="background:#ffffff;border:1px solid #e0ded7;border-top:3px solid #d6a34d;padding:28px;border-radius:3px;max-width:680px;">
+    <section class="notice" style="background:#ffffff;border:1px solid #e0ded7;border-top:3px solid #d6a34d;padding:28px;border-radius:3px;max-width:680px;margin-top:24px;">
       <h2 style="margin:0 0 8px;font-family:'Manrope',sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.03em;">Sign in required to place an order</h2>
-      <p style="margin:0 0 20px;color:#687178;font-size:14px;line-height:1.6;">You can browse our products and projects freely. Sign in or create an R88 Trading account when you are ready to reserve stock and submit an order.</p>
+      <p style="margin:0 0 20px;color:#687178;font-size:14px;line-height:1.6;">You can browse our products and projects freely. Sign in or create an R88 Trading account when you are ready to add items to your cart and submit an order.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
         <button type="button" class="btn primary" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in to complete your material order.">Sign In to Order</button>
         <button type="button" class="auth-header-btn ghost" style="min-height:46px;padding:0 20px;" data-auth-open="register" data-auth-next="r88_order.php" data-auth-reason="Create an account to reserve warehouse stock and place an order.">Create Account</button>
@@ -251,104 +301,189 @@ foreach ($orderCategories as $category => $groups) {
       </div>
     </section>
   <?php else: ?>
-  <form method="post" action="r88_order.php" id="orderForm">
-    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-    <input type="hidden" name="place_order" value="1">
 
-    <div class="order-field-row">
-      <label>Your name
-        <input type="text" name="orderName" required maxlength="255" placeholder="Juan Dela Cruz" value="<?= e($orderOld['orderName']) ?>">
-      </label>
-
-      <label>Email
-        <input type="email" name="email" required maxlength="255" placeholder="name@company.com" value="<?= e($orderOld['email']) ?>">
-      </label>
-    </div>
-
-    <div class="order-section-head">
-      <div>
-        <span class="order-step-label">Products</span>
-        <p class="hint" style="margin:4px 0 0;">Choose a material tab below, then select a product size and quantity.</p>
-      </div>
-      <div class="order-search-wrap" id="orderSearchWrap">
-        <input type="search" id="orderProductSearch" placeholder="Filter products in this category..." aria-label="Filter products">
-      </div>
-    </div>
-
-    <?php if (!$orderable): ?>
-      <p class="empty">No products are available to order right now.</p>
-    <?php else:
-      $firstCat = '';
-      foreach ($orderCategories as $catKey => $catGroups) {
-          if ($catGroups) { $firstCat = $catKey; break; }
-      }
-    ?>
+    <!-- Shopee-Style Catalog Controls -->
+    <section class="shop-controls">
       <div class="order-tabs" role="tablist" aria-label="Material categories">
-        <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue;
-            $isFirst = ($cat === $firstCat);
-        ?>
-          <button type="button" class="<?= $isFirst ? 'active' : '' ?>" data-order-category="<?= e($cat) ?>" role="tab" aria-selected="<?= $isFirst ? 'true' : 'false' ?>" onclick="showOrderCategory('<?= e($cat) ?>')">
+        <button type="button" class="active" data-order-category="All" role="tab" aria-selected="true" onclick="filterShopCategory('All')">
+          All <span class="tab-count"><?= count($catalogProducts) ?></span>
+        </button>
+        <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue; ?>
+          <button type="button" data-order-category="<?= e($cat) ?>" role="tab" aria-selected="false" onclick="filterShopCategory('<?= e($cat) ?>')">
             <?= e($cat) ?> <span class="tab-count"><?= count($groups) ?></span>
           </button>
         <?php endforeach; ?>
       </div>
 
-      <div id="orderSelections"></div>
-
-      <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue;
-          $isFirst = ($cat === $firstCat);
-      ?>
-        <section class="order-panel" data-order-panel="<?= e($cat) ?>"<?= $isFirst ? '' : ' hidden' ?>>
-          <div class="order-grid">
-            <!-- Blank 1st slot so products start at the 2nd position -->
-            <div class="order-card order-card-blank" aria-hidden="true"></div>
-            <?php foreach ($groups as $group):
-                $varCount = count($group['variants']);
-            ?>
-              <article class="order-card" data-product-name="<?= e(strtolower($group['name'])) ?>">
-                <div class="order-card-head">
-                  <div>
-                    <h2><?= e($group['name']) ?></h2>
-                    <span class="variant-meta"><?= $varCount ?> <?= $varCount === 1 ? 'size' : 'sizes' ?> available</span>
-                  </div>
-                  <button type="button" class="card-clear-btn" onclick="clearOrderCard(this)" hidden>Clear</button>
-                </div>
-                <label>Size / Specification
-                  <select class="size-select" onchange="syncOrderProduct(this)" aria-label="Choose size for <?= e($group['name']) ?>">
-                    <option value="">Select a size...</option>
-                    <?php foreach ($group['variants'] as $variant): ?>
-                      <option value="<?= (int) $variant['id'] ?>" data-label="<?= e($variant['itemName']) ?>" data-max="<?= (int) $variant['itemQuant'] ?>">
-                        <?= e($variant['itemName']) ?> &middot; <?= (int) $variant['itemQuant'] ?> in stock
-                      </option>
-                    <?php endforeach; ?>
-                  </select>
-                </label>
-                <label class="qty-label">Quantity
-                  <input type="number" class="product-qty" min="1" step="1" value="1" oninput="updateOrderSummary()" disabled>
-                </label>
-              </article>
-            <?php endforeach; ?>
-          </div>
-          <p class="order-no-match" hidden>No products in <?= e($cat) ?> match your filter.</p>
-        </section>
-      <?php endforeach; ?>
-
-      <!-- Live Selected Items Summary -->
-      <div class="order-summary" id="orderSummary" hidden>
-        <div class="order-summary-head">
-          <strong>Selected Items</strong>
-          <span id="orderSummaryCount">0 items</span>
-        </div>
-        <ul class="order-summary-list" id="orderSummaryList"></ul>
+      <div class="order-search-wrap">
+        <input type="search" id="orderProductSearch" placeholder="Search product, size, or SKU..." aria-label="Search products">
       </div>
+    </section>
+
+    <!-- Shopee-Style Visual Product Grid -->
+    <?php if (!$catalogProducts): ?>
+      <p class="empty">No products are available to order right now.</p>
+    <?php else: ?>
+      <section class="shop-grid" id="shopGrid" aria-label="Orderable products">
+        <?php foreach ($catalogProducts as $prod):
+            $varCount = count($prod['variants']);
+            $searchIdx = strtolower($prod['name'] . ' ' . $prod['category'] . ' ' . $prod['desc'] . ' ' . implode(' ', array_column($prod['variants'], 'name')) . ' ' . implode(' ', array_column($prod['variants'], 'sku')));
+        ?>
+          <article
+            class="shop-card"
+            data-product-key="<?= e($prod['key']) ?>"
+            data-category="<?= e($prod['category']) ?>"
+            data-search="<?= e($searchIdx) ?>"
+            tabindex="0"
+            role="button"
+            aria-label="Select options for <?= e($prod['name']) ?>"
+            onclick="openProductSheet('<?= e($prod['key']) ?>')"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductSheet('<?= e($prod['key']) ?>');}"
+          >
+            <div class="shop-card-media">
+              <img src="<?= e($prod['image']) ?>" alt="<?= e($prod['name']) ?>" loading="lazy">
+              <span class="shop-cat-badge"><?= e($prod['category']) ?></span>
+            </div>
+            <div class="shop-card-body">
+              <h2><?= e($prod['name']) ?></h2>
+              <p class="shop-card-desc"><?= e($prod['desc']) ?></p>
+              <div class="shop-card-meta">
+                <span><?= $varCount ?> <?= $varCount === 1 ? 'size' : 'sizes' ?></span>
+                <span>&middot;</span>
+                <span><?= number_format($prod['totalStock']) ?> in stock</span>
+              </div>
+              <span class="shop-card-cta">Select Size &amp; Add to Cart <span>↗</span></span>
+            </div>
+          </article>
+        <?php endforeach; ?>
+      </section>
+      <p class="order-no-match" id="shopNoMatch" hidden>No products match your search or category filter.</p>
     <?php endif; ?>
 
-    <label>Notes <span class="optional">(optional)</span>
-      <textarea name="orderNotes" rows="4" maxlength="500" placeholder="Length needed, delivery address, contact number..."><?= e($orderOld['orderNotes']) ?></textarea>
-    </label>
+    <!-- Floating Bottom Cart Bar (appears when items are in cart) -->
+    <div class="floating-cart-bar" id="floatingCartBar" hidden>
+      <div class="floating-cart-info">
+        <strong id="floatingCartCount">0 items in cart</strong>
+        <small id="floatingCartUnits">0 total units</small>
+      </div>
+      <button type="button" class="btn primary" onclick="openCartDrawer()">Review Cart &amp; Checkout ↗</button>
+    </div>
 
-    <button class="btn primary submit" type="submit"<?= $orderable ? '' : ' disabled' ?>>Submit Order</button>
-  </form>
+    <!-- Shopee-Style Bottom Slide-Up Product Sheet -->
+    <div class="sheet-overlay" id="productSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+      <div class="sheet-backdrop" onclick="closeProductSheet()"></div>
+      <div class="sheet-panel">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <button type="button" class="sheet-close" onclick="closeProductSheet()" aria-label="Close product options">&times;</button>
+
+        <div class="sheet-header">
+          <img id="sheetImg" src="" alt="" class="sheet-thumb">
+          <div class="sheet-head-info">
+            <span class="sheet-cat" id="sheetCat"></span>
+            <h2 id="sheetTitle"></h2>
+            <p class="sheet-stock" id="sheetStock"></p>
+            <p class="sheet-sku" id="sheetSku"></p>
+          </div>
+        </div>
+
+        <div class="sheet-body">
+          <div class="sheet-block">
+            <span class="sheet-label">Product Details</span>
+            <p class="sheet-desc" id="sheetDesc"></p>
+          </div>
+
+          <div class="sheet-block">
+            <span class="sheet-label">Select Size / Specification</span>
+            <div class="variant-chips" id="sheetVariants" role="radiogroup" aria-label="Choose product size"></div>
+          </div>
+
+          <div class="sheet-block sheet-qty-row">
+            <div>
+              <span class="sheet-label" style="margin:0;">Quantity</span>
+              <small class="sheet-qty-hint" id="sheetQtyHint">Select a size first</small>
+            </div>
+            <div class="qty-stepper">
+              <button type="button" id="sheetQtyMinus" onclick="stepSheetQty(-1)" aria-label="Decrease quantity">&minus;</button>
+              <input type="number" id="sheetQtyInput" min="1" value="1" aria-label="Quantity">
+              <button type="button" id="sheetQtyPlus" onclick="stepSheetQty(1)" aria-label="Increase quantity">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-footer">
+          <button type="button" class="btn sheet-add-btn" id="sheetAddCartBtn" onclick="addSheetToCart(false)">Add to Cart</button>
+          <button type="button" class="btn primary sheet-buy-btn" id="sheetOrderNowBtn" onclick="addSheetToCart(true)">Order Now ↗</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cart & Delivery Address Checkout Slide-Over Drawer -->
+    <div class="cart-overlay" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartDrawerTitle" hidden>
+      <div class="cart-backdrop" onclick="closeCartDrawer()"></div>
+      <div class="cart-panel">
+        <div class="cart-head">
+          <div>
+            <span class="eyebrow">CHECKOUT</span>
+            <h2 id="cartDrawerTitle">Your Order Cart</h2>
+          </div>
+          <button type="button" class="sheet-close" style="position:static;" onclick="closeCartDrawer()" aria-label="Close cart">&times;</button>
+        </div>
+
+        <div class="cart-scroll">
+          <div id="cartEmptyState" class="cart-empty">
+            <strong>Your cart is empty</strong>
+            <p>Tap any product on the page to choose a size and add it to your cart.</p>
+          </div>
+
+          <ul class="cart-items-list" id="cartItemsList"></ul>
+
+          <form method="post" action="r88_order.php" id="orderForm" class="checkout-form">
+            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+            <input type="hidden" name="place_order" value="1">
+            <div id="orderSelections"></div>
+
+            <div class="checkout-section-title">Order Details &amp; Delivery Address</div>
+
+            <div class="checkout-field">
+              <label for="orderNameInput">Full Name</label>
+              <input type="text" id="orderNameInput" name="orderName" required maxlength="255" placeholder="Juan Dela Cruz" value="<?= e($orderOld['orderName']) ?>">
+            </div>
+
+            <div class="checkout-row">
+              <div class="checkout-field">
+                <label for="orderEmailInput">Email</label>
+                <input type="email" id="orderEmailInput" name="email" required maxlength="255" placeholder="name@company.com" value="<?= e($orderOld['email']) ?>">
+              </div>
+              <div class="checkout-field">
+                <label for="orderPhoneInput">Contact Number</label>
+                <input type="tel" id="orderPhoneInput" name="contactPhone" required maxlength="30" placeholder="0917-123-4567" value="<?= e($orderOld['contactPhone']) ?>">
+              </div>
+            </div>
+
+            <div class="checkout-field">
+              <label for="orderAddressInput">Delivery Address</label>
+              <textarea id="orderAddressInput" name="deliveryAddress" rows="2" required minlength="8" maxlength="400" placeholder="House/Bldg No., Street, Barangay, City, Province"><?= e($orderOld['deliveryAddress']) ?></textarea>
+            </div>
+
+            <div class="checkout-field">
+              <label for="orderNotesInput">Order Notes <span class="optional">(optional)</span></label>
+              <textarea id="orderNotesInput" name="orderNotes" rows="2" maxlength="500" placeholder="Preferred delivery schedule, custom cut instructions..."><?= e($orderOld['orderNotes']) ?></textarea>
+            </div>
+
+            <button class="btn primary checkout-submit" type="submit" id="checkoutSubmitBtn" disabled>
+              Place Order
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Toast Notification -->
+    <div class="shop-toast" id="shopToast" role="status" aria-live="polite" hidden></div>
+
+    <script>
+      window.R88_CATALOG = <?= json_encode($catalogProducts, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    </script>
   <?php endif; ?>
 </main>
 
