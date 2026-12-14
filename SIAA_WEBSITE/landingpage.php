@@ -183,7 +183,7 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
       <span class="eyebrow">
-        <span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Construction Supply
+        <span class="eyebrow-line"></span> R88 Trading
       </span>
       <h1>Materials made<br><span>easier to source.</span></h1>
       <p>Direct supply of durable roofing sheets, architectural glass, and structural aluminum frames—backed by real-time warehouse stock and online ordering.</p>
