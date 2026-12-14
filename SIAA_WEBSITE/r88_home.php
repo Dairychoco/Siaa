@@ -43,7 +43,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
       <span class="eyebrow">
-        <span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Construction Supply
+        <span class="eyebrow-line"></span> R88 Trading
       </span>
       <h1>Materials made<br><span>easier to source.</span></h1>
       <p>Direct supply of durable roofing sheets, tempered glass, and structural aluminum frames built for residential and commercial projects.</p>
