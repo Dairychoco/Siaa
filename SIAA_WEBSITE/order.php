@@ -108,7 +108,7 @@ $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP
 
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status') {
     $ok = false;
-    $msg = 'Invalid request. Please try again.';
+    $msg = 'Your session changed (e.g. you signed into another account in another tab). Please refresh this page as Admin and try again.';
     $status = normalizeOrderStatus((string)($_POST['orderStatus'] ?? 'Order Received'));
     if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
         $updId = (int)($_POST['id'] ?? 0);
@@ -117,14 +117,17 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
                 $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ?, statusUpdatedAt = NOW() WHERE id = ?")
                     ->execute([$status, $updId]);
                 $ok  = true;
-                $msg = "Order status updated to '{$allowedStatuses[$status]}' — customer notified.";
+                $msg = "Order status saved as '{$allowedStatuses[$status]}' — customer notified.";
             } catch (PDOException $e) {
                 $msg = 'Unable to update order status right now.';
             }
+        } else {
+            $msg = 'Invalid order ID or status.';
         }
     }
     if ($isAjax) {
         header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
         echo json_encode(['ok' => $ok, 'msg' => $msg, 'status' => $status, 'label' => $allowedStatuses[$status] ?? $status]);
         exit;
     }
@@ -501,6 +504,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
             var form = sel.closest('form');
             var tr = sel.closest('tr');
             var savedBadge = form ? form.querySelector('.adm-status-saved') : null;
+            var prevStatus = tr ? (tr.getAttribute('data-status') || 'Order Received') : 'Order Received';
             var newStatus = sel.value;
 
             // Build FormData BEFORE disabling the select (disabled fields are excluded from FormData!)
@@ -512,6 +516,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                 var res = await fetch('order.php', {
                     method: 'POST',
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
                     body: fd
                 });
                 var data = await res.json();
@@ -526,12 +531,12 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                         setTimeout(function () { savedBadge.hidden = true; }, 2200);
                     }
                 } else {
+                    sel.value = prevStatus;
                     showToast((data && data.msg) || 'Unable to update status.', true);
                 }
             } catch (e) {
-                sel.disabled = false;
-                form.submit();
-                return;
+                sel.value = prevStatus;
+                showToast('Connection error — please refresh the page and try again.', true);
             } finally {
                 sel.disabled = false;
             }
