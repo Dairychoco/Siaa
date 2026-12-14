@@ -180,9 +180,11 @@ $statusCounts = [
 if ($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, orderTotal
-             FROM tbl_orderinfo
-             ORDER BY id DESC"
+            "SELECT o.id, o.orderID, o.orderName, o.email, o.orderDetails, o.`date`, o.orderStatus, o.paymentMethod, o.orderTotal,
+                    r.rating AS userRating, r.review AS userReview
+             FROM tbl_orderinfo o
+             LEFT JOIN tbl_order_ratings r ON r.order_id = o.id
+             ORDER BY o.id DESC"
         )->fetchAll();
 
         foreach ($rows as $row) {
@@ -396,6 +398,25 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                                     </select>
                                     <span class="adm-status-saved" hidden>Synced</span>
                                 </form>
+                                <?php
+                                    $oRating = (int)($ord['userRating'] ?? 0);
+                                    $oReview = trim((string)($ord['userReview'] ?? ''));
+                                ?>
+                                <div class="adm-rating-cell">
+                                    <?php if ($oRating > 0): ?>
+                                        <span class="adm-stars" title="<?= ordEsc($oReview ?: $oRating . '/5 stars') ?>">
+                                            <?php for ($s = 1; $s <= 5; $s++): ?>
+                                                <span class="<?= $s <= $oRating ? 'adm-star-on' : 'adm-star-off' ?>">&#9733;</span>
+                                            <?php endfor; ?>
+                                        </span>
+                                        <span class="adm-rating-num"><?= $oRating ?>/5</span>
+                                        <?php if ($oReview !== ''): ?>
+                                            <span class="adm-rating-note">&ldquo;<?= ordEsc(mb_strimwidth($oReview, 0, 56, '…')) ?>&rdquo;</span>
+                                        <?php endif; ?>
+                                    <?php elseif ($curStatus === 'Completed'): ?>
+                                        <span class="adm-sub">Awaiting customer rating</span>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                             <td class="adm-nowrap">
                                 <div class="adm-actions">

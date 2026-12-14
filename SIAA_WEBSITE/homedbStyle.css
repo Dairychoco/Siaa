@@ -1080,6 +1080,44 @@ body.adm-body footer:not(.r88-footer) {
   letter-spacing: 0.06em;
 }
 
+/* Dashboard Star Rating Status */
+.adm-rating-cell {
+  margin-top: 6px;
+}
+
+.adm-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.adm-star-on {
+  color: var(--gold);
+}
+
+.adm-star-off {
+  color: #dcd9d0;
+}
+
+.adm-rating-num {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.adm-rating-note {
+  display: block;
+  margin-top: 2px;
+  max-width: 190px;
+  white-space: normal;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--muted);
+}
+
 .adm-footer-inner {
   max-width: 1320px;
   margin: 0 auto;
