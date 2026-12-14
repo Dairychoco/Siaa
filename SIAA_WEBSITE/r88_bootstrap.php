@@ -2,14 +2,24 @@
 session_start();
 require_once "auth.php";
 
-// Members only: not logged in -> login page
-if (empty($_SESSION['user_id'])) {
-    header("Location: loginpage.php");
-    exit;
+if (empty($_SESSION['csrf'])) {
+    $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
-// Admins belong on the dashboard (delete these 3 lines if admins should also see this page)
-if (refreshRole($pdo) === 'admin') {
-    header("Location: homedb.php");
+
+$loggedIn = !empty($_SESSION['user_id']);
+if ($loggedIn && $pdo) {
+    $currentRole = refreshRole($pdo);
+    if ($currentRole === null) {
+        $loggedIn = false;
+    } elseif ($currentRole === 'admin') {
+        // Admins belong on the dashboard
+        header("Location: homedb.php");
+        exit;
+    }
+}
+
+if (!empty($requireAuth) && !$loggedIn) {
+    header("Location: landingpage.php");
     exit;
 }
 

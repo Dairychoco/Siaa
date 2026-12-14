@@ -13,8 +13,10 @@ require_once __DIR__ . '/r88_bootstrap.php';
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="r88_home.css">
 <link rel="stylesheet" href="profile-menu.css">
+<link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 </head>
 <body>
+
 <header class="site-header">
   <a class="brand" href="r88_home.php" aria-label="<?= e($siteName) ?> home">
     <img src="logo.png" alt="<?= e($siteName) ?>">
@@ -22,13 +24,14 @@ require_once __DIR__ . '/r88_bootstrap.php';
   <nav class="site-nav" aria-label="Main navigation">
     <a class="active" href="r88_home.php">Home</a>
     <a href="r88_products.php">Products</a>
-    <a href="r88_order.php">Orders</a>
+    <a href="r88_projects.php">Projects</a>
+    <?php if ($loggedIn): ?>
+      <a href="r88_order.php">Orders</a>
+    <?php else: ?>
+      <a href="r88_order.php" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
+    <?php endif; ?>
   </nav>
-  <?php require __DIR__ . '/profile_menu.php'; ?>
-  <form class="logout-form" method="post" action="logout.php">
-    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf'] ?? '') ?>">
-    <button class="logout-btn" type="submit">Logout</button>
-  </form>
+  <?php require __DIR__ . '/r88_header_actions.php'; ?>
 </header>
 
 <main class="home-page">
@@ -36,61 +39,112 @@ require_once __DIR__ . '/r88_bootstrap.php';
     <div class="hero-image" aria-hidden="true"></div>
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
-      <span class="eyebrow"><span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Building Materials</span>
-      <h1>Strong materials.<br><span>Better builds.</span></h1>
-      <p>Your source for quality roofing, glass, and aluminum materials. Find the products you need and make ordering simpler with R88 Trading.</p>
+      <span class="eyebrow">
+        <span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Construction Supply
+      </span>
+      <h1>Materials made<br><span>easier to source.</span></h1>
+      <p>Direct supply of durable roofing sheets, tempered glass, and structural aluminum frames built for residential and commercial projects.</p>
       <div class="actions">
-        <a class="btn primary" href="r88_products.php">Explore products <span aria-hidden="true">↗</span></a>
-        <a class="btn ghost" href="r88_order.php">Place an order</a>
+        <a class="btn primary" href="r88_products.php">Explore Products <span aria-hidden="true">↗</span></a>
+        <a class="btn ghost" href="r88_projects.php">View Projects <span aria-hidden="true">↗</span></a>
       </div>
-      <div class="hero-note"><span class="note-mark">R88</span><span>Materials for every build.<br><strong>Made easier to source.</strong></span></div>
+      <div class="hero-note">
+        <span class="note-mark">R88</span>
+        <div>
+          <strong>ROOFING · GLASS · ALUMINUM</strong><br>
+          Real-time warehouse stock &amp; direct online ordering
+        </div>
+      </div>
     </div>
-    <div class="hero-side-label" aria-hidden="true">ROOFING&nbsp; / &nbsp;GLASS&nbsp; / &nbsp;ALUMINUM</div>
+    <span class="hero-side-label" aria-hidden="true">ARCHITECTURAL SUPPLY · EST. R88</span>
   </section>
 
-  <section class="intro-strip" aria-label="R88 Trading overview">
-    <div><span class="strip-number">01</span><span><strong>Roofing</strong><small>Protection from the top</small></span></div>
-    <div><span class="strip-number">02</span><span><strong>Glass</strong><small>Clarity in every detail</small></span></div>
-    <div><span class="strip-number">03</span><span><strong>Aluminum</strong><small>Strength with versatility</small></span></div>
-    <p>Everything you need to build with confidence.</p>
+  <section class="intro-strip" aria-label="Service highlights">
+    <div>
+      <span class="strip-number">01</span>
+      <div>
+        <strong>Direct Warehouse Stock</strong>
+        <small>Updated inventory quantities</small>
+      </div>
+    </div>
+    <div>
+      <span class="strip-number">02</span>
+      <div>
+        <strong>Custom Cut &amp; Sizes</strong>
+        <small>Built to project dimensions</small>
+      </div>
+    </div>
+    <div>
+      <span class="strip-number">03</span>
+      <div>
+        <strong>Fast Order Processing</strong>
+        <small>Streamlined online requests</small>
+      </div>
+    </div>
+    <p>Everything you need from structural framing to exterior finishing in one catalogue.</p>
   </section>
 
   <section class="categories-section">
     <div class="section-heading">
       <div>
-        <span class="section-kicker">WHAT WE OFFER</span>
-        <h2>Materials for<br><span>what's next.</span></h2>
+        <span class="section-kicker"><span class="eyebrow-line"></span> CORE MATERIALS</span>
+        <h2>Browse by <span>Trade Category.</span></h2>
       </div>
-      <p>Explore our core product categories and find the materials that fit your project.</p>
+      <p>Select a material division to inspect available profiles, thicknesses, and current stock counts.</p>
     </div>
 
     <div class="home-cards">
-      <button class="home-card roof" type="button" onclick="openProductModal('Roof')">
-        <span class="card-number">01 / CATEGORY</span>
-        <span class="card-icon" aria-hidden="true">⌂</span>
-        <span class="card-content"><span class="card-title">Roofing Materials</span><span class="card-description">Roof sheets, panels, accessories, and available sizes.</span></span>
-        <span class="card-link">Explore category <span aria-hidden="true">↗</span></span>
-      </button>
-      <button class="home-card glass" type="button" onclick="openProductModal('Glass')">
-        <span class="card-number">02 / CATEGORY</span>
-        <span class="card-icon" aria-hidden="true">▣</span>
-        <span class="card-content"><span class="card-title">Glass Products</span><span class="card-description">Clear, tinted, tempered, laminated, and mirror glass.</span></span>
-        <span class="card-link">Explore category <span aria-hidden="true">↗</span></span>
-      </button>
-      <button class="home-card aluminum" type="button" onclick="openProductModal('Aluminum')">
-        <span class="card-number">03 / CATEGORY</span>
-        <span class="card-icon" aria-hidden="true">△</span>
-        <span class="card-content"><span class="card-title">Aluminum Supplies</span><span class="card-description">Frames, panels, tubes, bars, sheets, and more.</span></span>
-        <span class="card-link">Explore category <span aria-hidden="true">↗</span></span>
-      </button>
+      <a class="home-card roof" href="r88_products.php">
+        <span class="card-number">01 / ROOFING</span>
+        <div class="card-icon" aria-hidden="true">⌂</div>
+        <span class="card-content">
+          <span class="card-title">Roofing Systems</span>
+          <span class="card-description">Long-span rib-type sheets, corrugated panels, ridge rolls, and weather-resistant flashings.</span>
+        </span>
+        <span class="card-link">BROWSE ROOFING <span>↗</span></span>
+      </a>
+
+      <a class="home-card glass" href="r88_products.php">
+        <span class="card-number">02 / GLASS</span>
+        <div class="card-icon" aria-hidden="true">◫</div>
+        <span class="card-content">
+          <span class="card-title">Architectural Glass</span>
+          <span class="card-description">Clear, tinted, reflective, and tempered safety glass panels cut for windows and storefronts.</span>
+        </span>
+        <span class="card-link">BROWSE GLASS <span>↗</span></span>
+      </a>
+
+      <a class="home-card aluminum" href="r88_products.php">
+        <span class="card-number">03 / ALUMINUM</span>
+        <div class="card-icon" aria-hidden="true">⊞</div>
+        <span class="card-content">
+          <span class="card-title">Aluminum Profiles</span>
+          <span class="card-description">Powder-coated and anodized window sections, tubular bars, angles, and sliding tracks.</span>
+        </span>
+        <span class="card-link">BROWSE ALUMINUM <span>↗</span></span>
+      </a>
     </div>
   </section>
 
   <section class="order-banner">
     <div class="banner-mark" aria-hidden="true">R88<span>.</span></div>
     <div class="banner-copy">
-      <span class="section-kicker">READY TO GET STARTED?</span>
-      <h2>Find your materials.<br><span>Move your project forward.</span></h2>
-      <p>Browse available products and submit your order through our simple ordering page.</p>
+      <span class="section-kicker">READY TO BUILD</span>
+      <h2>Have your material list?<br><span>Submit your order online.</span></h2>
+      <p>Pick your material category, select exact product sizes, and reserve available warehouse stock in minutes.</p>
     </div>
-    <a class="btn banner-btn" href="r88_order.php">Start an order <span aria-hidden="true">↗</span></a>
+    <?php if ($loggedIn): ?>
+      <a class="btn primary banner-btn" href="r88_order.php">Place an Order <span aria-hidden="true">↗</span></a>
+    <?php else: ?>
+      <button type="button" class="btn primary banner-btn" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Place an Order <span aria-hidden="true">↗</span></button>
+    <?php endif; ?>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <?= e($siteName) ?> <span>·</span> Construction materials made easier to source.
+</footer>
+
+<?php require __DIR__ . '/auth_modal.php'; ?>
+</body>
+</html>

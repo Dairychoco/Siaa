@@ -1,4 +1,5 @@
 <?php
+$requireAuth = true;
 require_once __DIR__ . '/r88_bootstrap.php';
 $profileName = trim((string) ($_SESSION['user_name'] ?? $_SESSION['name'] ?? $_SESSION['username'] ?? 'Customer'));
 $profileEmail = trim((string) ($_SESSION['email'] ?? $_SESSION['user_email'] ?? $_SESSION['userEmail'] ?? 'Not added yet'));

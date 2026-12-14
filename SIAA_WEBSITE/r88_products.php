@@ -1,25 +1,153 @@
 <?php
 require_once __DIR__ . '/r88_bootstrap.php';
+
+$productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => []];
+if ($pdo) {
+    try {
+        $rows = $pdo->query(
+            "SELECT id, itemNumber, itemName, itemCateg, itemQuant
+             FROM tbl_inventoryinfo
+             ORDER BY itemCateg, itemName"
+        )->fetchAll();
+
+        foreach ($rows as $row) {
+            $cat = $catAlias[strtolower(trim((string) ($row['itemCateg'] ?? '')))] ?? null;
+            if (!$cat) continue;
+            $productsByCategory[$cat][] = $row;
+        }
+    } catch (PDOException $e) {
+        // Fallback to empty categories
+    }
+}
+
+$swatches = [
+    'Roof'     => 'linear-gradient(135deg, #2d3439, #525d66)',
+    'Glass'    => 'linear-gradient(135deg, #b8d0d8, #dce9ed)',
+    'Aluminum' => 'linear-gradient(135deg, #9aa2a8, #cfd5d9)',
+];
 ?>
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171b1e">
 <title><?= e($siteName) ?> · Products</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="products.css"><link rel="stylesheet" href="profile-menu.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="products.css">
+<link rel="stylesheet" href="profile-menu.css">
+<link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 </head>
 <body>
+
 <header class="site-header">
-  <a class="brand" href="r88_home.php"><img src="logo.png" alt="<?= e($siteName) ?>"></a>
+  <a class="brand" href="r88_home.php" aria-label="<?= e($siteName) ?> home">
+    <img src="logo.png" alt="<?= e($siteName) ?>">
+  </a>
   <nav class="site-nav" aria-label="Main navigation">
-    <a href="r88_home.php">Home</a><a href="r88_products.php">Products</a><a href="r88_order.php">Orders</a>
+    <a href="r88_home.php">Home</a>
+    <a class="active" href="r88_products.php">Products</a>
+    <a href="r88_projects.php">Projects</a>
+    <?php if ($loggedIn): ?>
+      <a href="r88_order.php">Orders</a>
+    <?php else: ?>
+      <a href="r88_order.php" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
+    <?php endif; ?>
   </nav>
-  <?php require __DIR__ . '/profile_menu.php'; ?>
-  <form class="logout-form" method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf'] ?? '') ?>"><button class="logout-btn" type="submit">Logout</button></form>
+  <?php require __DIR__ . '/r88_header_actions.php'; ?>
 </header>
-<main class="page-shell"><div class="page-heading"><div><span class="eyebrow">R88 Trading catalogue</span><h1>Products</h1><p>Browse available construction materials by category.</p></div><input id="productSearch" type="search" placeholder="Search products or SKUs" aria-label="Search products or SKUs"></div><div class="category-tabs" role="tablist"><?php foreach ($catalog as $cat => $types): ?><button type="button" data-category="<?= e($cat) ?>" onclick="showCategory('<?= e($cat) ?>')"><?= e($cat) ?></button><?php endforeach; ?></div><p id="empty" class="empty" hidden>No matching products found.</p><?php foreach ($catalog as $cat => $types): ?><section class="category" data-category="<?= e($cat) ?>" hidden><div class="product-grid"><?php foreach ($types as $t): ?><article class="product-card" data-search="<?= e(strtolower($t[0].' '.$t[1].' '.($t[4] ?? ''))) ?>"><span class="swatch" style="background:linear-gradient(135deg,<?= e($t[2]) ?>,<?= e($t[3]) ?>)"></span><h2><?= e($t[0]) ?></h2><p><?= e($t[1]) ?></p></article><?php endforeach; ?></div></section><?php endforeach; ?></main><script src="products.js"></script>
+
+<main class="page-shell">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">R88 Trading Catalogue</span>
+      <h1>Construction Materials</h1>
+      <p>Browse live warehouse stock across roofing, architectural glass, and aluminum profiles.</p>
+    </div>
+    <input type="search" id="productSearch" placeholder="Search SKU or material name..." aria-label="Search products">
+  </div>
+
+  <div class="category-tabs" role="tablist">
+    <button type="button" class="active" data-cat="All">All Materials</button>
+    <button type="button" data-cat="Roof">Roofing</button>
+    <button type="button" data-cat="Glass">Glass</button>
+    <button type="button" data-cat="Aluminum">Aluminum</button>
+  </div>
+
+  <?php
+  $hasAny = false;
+  foreach ($productsByCategory as $cat => $items):
+      if (!$items) continue;
+      $hasAny = true;
+  ?>
+  <section class="category" data-category="<?= e($cat) ?>">
+    <div class="product-grid">
+      <?php foreach ($items as $item):
+          $qty = (int) ($item['itemQuant'] ?? 0);
+      ?>
+      <article class="product-card" data-search="<?= e(strtolower($item['itemName'] . ' ' . $item['itemNumber'] . ' ' . $cat)) ?>">
+        <span class="swatch" style="background: <?= $swatches[$cat] ?>;"></span>
+        <h2><?= e($item['itemName']) ?></h2>
+        <p>SKU: <?= e($item['itemNumber']) ?> &middot; Category: <?= e($cat) ?></p>
+        <p style="margin-top:6px;font-weight:600;color:<?= $qty > 0 ? '#171b1e' : '#8a241c' ?>;">
+          <?= $qty > 0 ? "{$qty} units in stock" : "Out of stock" ?>
+        </p>
+      </article>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endforeach; ?>
+
+  <p class="empty" id="emptyNotice"<?= $hasAny ? ' hidden' : '' ?>>No matching materials found in warehouse inventory.</p>
+</main>
 
 <footer><?= e($siteName) ?> <span>·</span> Construction materials made easier to source.</footer>
-</body></html>
+
+<script>
+(function () {
+  const tabs   = document.querySelectorAll('.category-tabs button');
+  const panels = document.querySelectorAll('.category');
+  const search = document.getElementById('productSearch');
+  const empty  = document.getElementById('emptyNotice');
+  let activeCat = 'All';
+
+  function filterProducts() {
+    const q = (search.value || '').trim().toLowerCase();
+    let visibleCount = 0;
+
+    panels.forEach(panel => {
+      const catMatch = activeCat === 'All' || panel.dataset.category === activeCat;
+      let panelHasVisible = false;
+
+      panel.querySelectorAll('.product-card').forEach(card => {
+        const textMatch = !q || card.dataset.search.includes(q);
+        const show = catMatch && textMatch;
+        card.hidden = !show;
+        if (show) {
+          panelHasVisible = true;
+          visibleCount++;
+        }
+      });
+
+      panel.hidden = !panelHasVisible;
+    });
+
+    if (empty) empty.hidden = visibleCount > 0;
+  }
+
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeCat = btn.dataset.cat;
+      tabs.forEach(t => t.classList.toggle('active', t === btn));
+      filterProducts();
+    });
+  });
+
+  if (search) search.addEventListener('input', filterProducts);
+})();
+</script>
+<?php require __DIR__ . '/auth_modal.php'; ?>
+</body>
+</html>

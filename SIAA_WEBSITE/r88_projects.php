@@ -83,6 +83,7 @@ $projects = [
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="r88_projects.css?v=3">
 <link rel="stylesheet" href="profile-menu.css">
+<link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 </head>
 <body>
 
@@ -94,13 +95,13 @@ $projects = [
     <a href="r88_home.php">Home</a>
     <a href="r88_products.php">Products</a>
     <a class="active" href="r88_projects.php">Projects</a>
-    <a href="r88_order.php">Orders</a>
+    <?php if ($loggedIn): ?>
+      <a href="r88_order.php">Orders</a>
+    <?php else: ?>
+      <a href="r88_order.php" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
+    <?php endif; ?>
   </nav>
-  <?php require __DIR__ . '/profile_menu.php'; ?>
-  <form class="logout-form" method="post" action="logout.php">
-    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf'] ?? '') ?>">
-    <button class="logout-btn" type="submit">Logout</button>
-  </form>
+  <?php require __DIR__ . '/r88_header_actions.php'; ?>
 </header>
 
 <main class="projects-page">
@@ -324,5 +325,6 @@ $projects = [
   });
 })();
 </script>
+<?php require __DIR__ . '/auth_modal.php'; ?>
 </body>
 </html>

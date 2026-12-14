@@ -14,6 +14,11 @@ if (!empty($_SESSION['user_id'])) {
     redirectByRole(refreshRole($pdo) ?? 'user');
 }
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header("Location: landingpage.php");
+    exit;
+}
+
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }

@@ -1,74 +1,353 @@
 <?php
 session_start();
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/auth.php';
+
+function landingEsc($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+function redirectTargetForRole(?string $role, string $nextPage = ''): string {
+    if ($role === 'admin') {
+        return 'homedb.php';
+    }
+    $allowedNext = ['r88_home.php', 'r88_products.php', 'r88_projects.php', 'r88_order.php', 'r88_profile.php'];
+    if ($nextPage !== '' && in_array($nextPage, $allowedNext, true)) {
+        return $nextPage;
+    }
+    return 'r88_home.php';
+}
+
+$isAjax = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
+
+if (empty($_SESSION['csrf'])) {
+    $_SESSION['csrf'] = bin2hex(random_bytes(32));
+}
+
 $loggedIn = !empty($_SESSION['user_id']);
-$entry    = $loggedIn ? "homedb.php" : "loginPage.php";
+$currentRole = $loggedIn && $pdo ? refreshRole($pdo) : null;
+if ($loggedIn && $currentRole === null && $pdo) {
+    $loggedIn = false;
+}
+$dashboardUrl = $loggedIn ? redirectTargetForRole($currentRole ?? ($_SESSION['role'] ?? 'user')) : 'r88_home.php';
+
+$authError = '';
+$authMode  = 'login';
+$authEmail = '';
+$authNext  = '';
+$openModalOnLoad = false;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
+    $authMode  = (($_POST['mode'] ?? 'login') === 'register') ? 'register' : 'login';
+    $authEmail = trim((string)($_POST['email'] ?? ''));
+    $authNext  = trim((string)($_POST['next'] ?? ''));
+    $password  = (string)($_POST['password'] ?? '');
+
+    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        $authError = 'Invalid request. Please refresh and try again.';
+    } elseif (!$pdo) {
+        $authError = 'Database connection is currently unavailable.';
+    } elseif (!filter_var($authEmail, FILTER_VALIDATE_EMAIL)) {
+        $authError = 'Please enter a valid email address.';
+    } elseif ($authMode === 'register') {
+        if (
+            strlen($password) < 8
+            || !preg_match('/[A-Z]/', $password)
+            || !preg_match('/[a-z]/', $password)
+            || !preg_match('/[0-9]/', $password)
+            || !preg_match('/[^A-Za-z0-9]/', $password)
+        ) {
+            $authError = 'Password must be 8+ characters with uppercase, lowercase, a number, and a special character.';
+        } else {
+            try {
+                $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ?');
+                $stmt->execute([$authEmail]);
+                if ($stmt->fetch()) {
+                    $authError = 'An account with that email already exists.';
+                } else {
+                    $stmt = $pdo->prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)');
+                    $stmt->execute([$authEmail, password_hash($password, PASSWORD_DEFAULT)]);
+                    $newId = (int)$pdo->lastInsertId();
+                    session_regenerate_id(true);
+                    $_SESSION['user_id'] = $newId;
+                    $_SESSION['email']   = $authEmail;
+                    $role = refreshRole($pdo) ?? 'user';
+                    $target = redirectTargetForRole($role, $authNext);
+
+                    if ($isAjax) {
+                        header('Content-Type: application/json; charset=utf-8');
+                        echo json_encode(['ok' => true, 'redirect' => $target]);
+                        exit;
+                    }
+                    header('Location: ' . $target);
+                    exit;
+                }
+            } catch (PDOException $e) {
+                $authError = 'Unable to create your account right now. Please try again.';
+            }
+        }
+    } else {
+        try {
+            $stmt = $pdo->prepare('SELECT id, password_hash, role FROM users WHERE email = ?');
+            $stmt->execute([$authEmail]);
+            $user = $stmt->fetch();
+            if ($user && password_verify($password, $user['password_hash'])) {
+                session_regenerate_id(true);
+                if (!empty($_POST['remember'])) {
+                    setcookie(session_name(), session_id(), time() + 60 * 60 * 24 * 30, '/', '', false, true);
+                }
+                $_SESSION['user_id'] = (int)$user['id'];
+                $_SESSION['email']   = $authEmail;
+                $_SESSION['role']    = $user['role'] ?? 'user';
+                $target = redirectTargetForRole($_SESSION['role'], $authNext);
+
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['ok' => true, 'redirect' => $target]);
+                    exit;
+                }
+                header('Location: ' . $target);
+                exit;
+            }
+            $authError = 'Incorrect email or password.';
+        } catch (PDOException $e) {
+            $authError = 'Unable to sign in right now. Please try again.';
+        }
+    }
+
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => $authError, 'mode' => $authMode]);
+        exit;
+    }
+
+    $openModalOnLoad = true;
+}
+
+$isAdmin     = $loggedIn && ($currentRole === 'admin');
+$productsUrl = $isAdmin ? 'inventory.php' : 'r88_products.php';
+$projectsUrl = 'r88_projects.php';
+$orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
 ?>
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>R88 Trading — Inventory &amp; Ordering</title>
+<meta name="theme-color" content="#171b1e">
+<title>R88 Trading · Construction Supply &amp; Ordering</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="landingPage.css">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="landingPage.css?v=<?= filemtime(__DIR__ . '/landingPage.css') ?>">
+<link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 </head>
 <body>
 
-<header>
-  <a class="logo" href="landingPage.php" aria-label="R88 Trading - Home"><img src="logo.png" alt="R88 Trading"></a>
-  <nav aria-label="Main">
-    <a href="#products">Products</a>
-    <a href="#features">Features</a>
-    <a href="#contact">Contact</a>
-  </nav>
-  <div class="right">
+<header class="site-header">
+  <a class="brand" href="landingpage.php" aria-label="R88 Trading - Home">
+    <img src="logo.png" alt="R88 Trading">
+  </a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="#highlights">Overview</a>
+    <a href="<?= landingEsc($productsUrl) ?>">Products</a>
+    <a href="<?= landingEsc($projectsUrl) ?>">Projects</a>
     <?php if ($loggedIn): ?>
-    <a class="btn ghost" href="logout.php">Log Out</a>
+      <a href="<?= landingEsc($orderUrl) ?>">Orders</a>
     <?php else: ?>
-    <a class="btn ghost" href="loginPage.php" id="loginBtn">Log In</a>
+      <a href="<?= landingEsc($orderUrl) ?>" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
     <?php endif; ?>
-    <a class="btn p" href="homedb.php">Get Started</a>
+  </nav>
+  <div class="header-actions">
+    <?php if ($loggedIn): ?>
+      <a class="btn header-ghost" href="<?= landingEsc($dashboardUrl) ?>">Dashboard</a>
+      <form class="logout-form" method="post" action="logout.php">
+        <input type="hidden" name="csrf" value="<?= landingEsc($_SESSION['csrf']) ?>">
+        <button class="logout-btn" type="submit">Log Out</button>
+      </form>
+    <?php else: ?>
+      <button type="button" class="btn header-ghost" id="loginBtn" data-auth-open="login">Log In</button>
+      <button type="button" class="btn header-primary" id="registerBtn" data-auth-open="register">Create Account</button>
+    <?php endif; ?>
   </div>
 </header>
 
-<main>
+<main class="home-page">
   <section class="hero">
-    <div class="cards" id="slideshow" aria-label="Our products">
-      <figure class="slide" data-pos="2"><img src="pictureSiaa2.jpg" alt="Steel roof trusses against the sky"><figcaption>Roof</figcaption></figure>
-      <figure class="slide" data-pos="0"><img src="pictureSiaa.jpg" alt="Black aluminum-framed awning windows with glass panes"><figcaption>Glass</figcaption></figure>
-      <figure class="slide" data-pos="1"><img src="pictureSiaa3.jpg" alt="Building facade with aluminum frames and railings"><figcaption>Aluminum</figcaption></figure>
-      <div class="dots" role="tablist" aria-label="Choose product"></div>
+    <div class="hero-image" aria-hidden="true"></div>
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="hero-copy">
+      <span class="eyebrow">
+        <span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Construction Supply
+      </span>
+      <h1>Materials made<br><span>easier to source.</span></h1>
+      <p>Direct supply of durable roofing sheets, architectural glass, and structural aluminum frames—backed by real-time warehouse stock and online ordering.</p>
+      <div class="actions">
+        <a class="btn primary" href="<?= landingEsc($productsUrl) ?>">Explore Products <span aria-hidden="true">↗</span></a>
+        <a class="btn ghost" href="<?= landingEsc($projectsUrl) ?>">View Projects <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="hero-note">
+        <span class="note-mark">R88</span>
+        <div>
+          <strong>ROOFING · GLASS · ALUMINUM</strong><br>
+          Real-time warehouse stock &amp; direct online ordering
+        </div>
+      </div>
+    </div>
+    <span class="hero-side-label" aria-hidden="true">ARCHITECTURAL SUPPLY · EST. R88</span>
+  </section>
+
+  <section class="intro-strip" id="highlights" aria-label="Service highlights">
+    <div>
+      <span class="strip-number">01</span>
+      <div>
+        <strong>Direct Warehouse Stock</strong>
+        <small>Live inventory quantities</small>
+      </div>
+    </div>
+    <div>
+      <span class="strip-number">02</span>
+      <div>
+        <strong>Custom Cut &amp; Sizes</strong>
+        <small>Built to project dimensions</small>
+      </div>
+    </div>
+    <div>
+      <span class="strip-number">03</span>
+      <div>
+        <strong>Fast Order Processing</strong>
+        <small>Streamlined online requests</small>
+      </div>
+    </div>
+    <p>Everything you need from structural framing to exterior finishing in one catalogue.</p>
+  </section>
+
+  <section class="categories-section" id="products">
+    <div class="section-heading">
+      <div>
+        <span class="section-kicker"><span class="eyebrow-line"></span> CORE MATERIALS</span>
+        <h2>What we <span>stock.</span></h2>
+      </div>
+      <p>Select a material division to inspect available profiles, thicknesses, and current stock counts.</p>
+    </div>
+
+    <div class="home-cards">
+      <a class="home-card roof" href="<?= landingEsc($productsUrl) ?>">
+        <div class="card-media">
+          <img src="pictureSiaa2.jpg" alt="Steel roof trusses against the sky">
+          <span class="card-number">01 / ROOFING</span>
+        </div>
+        <span class="card-content">
+          <span class="card-title">Roofing Systems</span>
+          <span class="card-description">Long-span rib-type sheets, corrugated panels, ridge rolls, and weather-resistant flashings.</span>
+        </span>
+        <span class="card-link">BROWSE ROOFING <span>↗</span></span>
+      </a>
+
+      <a class="home-card glass" href="<?= landingEsc($productsUrl) ?>">
+        <div class="card-media">
+          <img src="pictureSiaa.jpg" alt="Black aluminum-framed awning windows with glass panes">
+          <span class="card-number">02 / GLASS</span>
+        </div>
+        <span class="card-content">
+          <span class="card-title">Architectural Glass</span>
+          <span class="card-description">Clear, tinted, reflective, and tempered safety glass panels cut for windows and storefronts.</span>
+        </span>
+        <span class="card-link">BROWSE GLASS <span>↗</span></span>
+      </a>
+
+      <a class="home-card aluminum" href="<?= landingEsc($productsUrl) ?>">
+        <div class="card-media">
+          <img src="pictureSiaa3.jpg" alt="Building facade with aluminum frames and railings">
+          <span class="card-number">03 / ALUMINUM</span>
+        </div>
+        <span class="card-content">
+          <span class="card-title">Aluminum Profiles</span>
+          <span class="card-description">Powder-coated and anodized window sections, tubular bars, angles, and sliding tracks.</span>
+        </span>
+        <span class="card-link">BROWSE ALUMINUM <span>↗</span></span>
+      </a>
     </div>
   </section>
 
-  <section class="features" id="features">
-    <div class="feat"><span class="ic" style="background:#d4e8dd"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><h3>Inventory Management</h3><p>Track stock levels, manage product availability, and avoid stockouts.</p></div>
-    <div class="feat"><span class="ic" style="background:#f6e5cf"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H6.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></svg></span><h3>Online Ordering</h3><p>Process customer orders quickly and easily, anytime, anywhere.</p></div>
-    <div class="feat"><span class="ic" style="background:#dcdcf5"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg></span><h3>Email &amp; SMS Notifications</h3><p>Get instant updates for orders, stock changes, and important system alerts.</p></div>
-    <div class="feat"><span class="ic" style="background:#d4e8dd"><svg viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8"/><rect x="10" y="4" width="4" height="16"/><rect x="16" y="9" width="4" height="11"/></svg></span><h3>Reports &amp; Analytics</h3><p>Make better decisions with real-time sales, inventory, and business insights.</p></div>
-  </section>
+  <section class="features-section" id="features">
+    <div class="section-heading">
+      <div>
+        <span class="section-kicker"><span class="eyebrow-line"></span> PLATFORM CAPABILITIES</span>
+        <h2>Built for <span>faster operations.</span></h2>
+      </div>
+      <p>Better stock control, streamlined ordering, and clear visibility across every project order.</p>
+    </div>
 
-  <section class="products" id="products">
-    <h2>What we stock</h2>
-    <p class="sub">Log in to see live stock levels and place an order.</p>
-    <div class="grid">
-      <a class="tile t1" href="<?= $entry ?>"><span>Roof</span></a>
-      <a class="tile t2" href="<?= $entry ?>"><span>Glass</span></a>
-      <a class="tile t3" href="<?= $entry ?>"><span>Aluminum</span></a>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-top">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          </span>
+          <span class="feature-num">01</span>
+        </div>
+        <h3>Inventory Management</h3>
+        <p>Track stock levels, manage product availability, and avoid costly project stockouts.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-top">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H6.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></svg>
+          </span>
+          <span class="feature-num">02</span>
+        </div>
+        <h3>Online Ordering</h3>
+        <p>Process customer orders quickly and reserve available warehouse materials anytime.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-top">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>
+          </span>
+          <span class="feature-num">03</span>
+        </div>
+        <h3>Email &amp; SMS Notifications</h3>
+        <p>Receive instant updates for order confirmations, stock changes, and system alerts.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-top">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8"/><rect x="10" y="4" width="4" height="16"/><rect x="16" y="9" width="4" height="11"/></svg>
+          </span>
+          <span class="feature-num">04</span>
+        </div>
+        <h3>Reports &amp; Analytics</h3>
+        <p>Make confident decisions with real-time sales, inventory movement, and order insights.</p>
+      </div>
     </div>
   </section>
 
-  <section class="cta" id="contact">
-    <h2>Ready to order or check your stock?</h2>
-    <p>Sign in to your R88 Trading account, or create one in under a minute.</p>
-    <a class="btn p" href="<?= $entry ?>"><?= $loggedIn ? "Go to Dashboard" : "Log In" ?></a>
+  <section class="order-banner" id="contact">
+    <div class="banner-mark" aria-hidden="true">R88<span>.</span></div>
+    <div class="banner-copy">
+      <span class="section-kicker">READY TO BUILD</span>
+      <h2>Have your material list?<br><span>Submit your order online.</span></h2>
+      <p><?= $loggedIn ? 'Pick your material category, select exact product sizes, and reserve available warehouse stock in minutes.' : 'Browse products freely anytime. Sign in or create an account when you are ready to place an order.' ?></p>
+    </div>
+    <div class="banner-actions">
+      <?php if ($loggedIn): ?>
+        <a class="btn primary banner-btn" href="<?= landingEsc($orderUrl) ?>">Place an Order <span aria-hidden="true">↗</span></a>
+      <?php else: ?>
+        <button type="button" class="btn primary banner-btn" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Place an Order <span aria-hidden="true">↗</span></button>
+        <button type="button" class="btn ghost banner-ghost" data-auth-open="register" data-auth-next="r88_order.php" data-auth-reason="Create an account to reserve warehouse stock and place an order.">Create Account</button>
+      <?php endif; ?>
+    </div>
   </section>
 </main>
 
-<footer>R88 Trading — Better Stock Control. Faster Operations. Happier Customers.</footer>
+<footer class="site-footer">
+  R88 Trading <span>·</span> Better Stock Control. Faster Operations. Happier Customers.
+</footer>
 
-<script src="landing.js"></script>
+<?php require __DIR__ . '/auth_modal.php'; ?>
 </body>
 </html>
