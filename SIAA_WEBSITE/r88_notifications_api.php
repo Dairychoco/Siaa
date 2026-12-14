@@ -1,0 +1,98 @@
+<?php
+date_default_timezone_set('Asia/Manila');
+session_start();
+require_once __DIR__ . '/db.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+if (empty($_SESSION['user_id']) || !$pdo) {
+    echo json_encode(['ok' => false, 'orders' => [], 'inquiries' => [], 'unread' => 0]);
+    exit;
+}
+
+$email = trim((string)($_SESSION['email'] ?? ''));
+if ($email === '') {
+    try {
+        $st = $pdo->prepare("SELECT email FROM users WHERE id = ?");
+        $st->execute([(int)$_SESSION['user_id']]);
+        $email = trim((string)($st->fetchColumn() ?: ''));
+        if ($email !== '') $_SESSION['email'] = $email;
+    } catch (PDOException $e) {}
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_seen') {
+    if (hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+        $_SESSION['cust_notif_seen_ts'] = time();
+    }
+    echo json_encode(['ok' => true, 'unread' => 0]);
+    exit;
+}
+
+$seenTs    = (int)($_SESSION['cust_notif_seen_ts'] ?? 0);
+$orders    = [];
+$inquiries = [];
+$unread    = 0;
+
+if ($email !== '') {
+    try {
+        $oStmt = $pdo->prepare(
+            "SELECT id, orderID, orderDetails, `date`, orderStatus
+             FROM tbl_orderinfo
+             WHERE LOWER(email) = LOWER(?)
+             ORDER BY id DESC
+             LIMIT 10"
+        );
+        $oStmt->execute([$email]);
+        foreach ($oStmt->fetchAll() as $row) {
+            $ts = !empty($row['date']) ? (int)strtotime((string)$row['date']) : 0;
+            $lines = preg_split('/\r?\n/', trim((string)$row['orderDetails']));
+            $first = $lines ? $lines[0] : 'Material order';
+            $extra = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
+            $status = trim((string)($row['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+            $isNew = $ts > $seenTs;
+            if ($isNew) $unread++;
+            $orders[] = [
+                'id'        => (int)$row['id'],
+                'orderID'   => (string)$row['orderID'],
+                'summary'   => $first . $extra,
+                'status'    => $status,
+                'ts'        => $ts,
+                'dateLabel' => $ts ? date('M j, Y · g:i A', $ts) : '',
+                'unread'    => $isNew,
+            ];
+        }
+    } catch (PDOException $e) {}
+
+    try {
+        $iStmt = $pdo->prepare(
+            "SELECT id, channel, topic, message, created_at
+             FROM tbl_contact_messages
+             WHERE LOWER(contact_value) = LOWER(?)
+             ORDER BY id DESC
+             LIMIT 5"
+        );
+        $iStmt->execute([$email]);
+        foreach ($iStmt->fetchAll() as $row) {
+            $ts = !empty($row['created_at']) ? (int)strtotime((string)$row['created_at']) : 0;
+            $isNew = $ts > $seenTs;
+            if ($isNew) $unread++;
+            $inquiries[] = [
+                'ref'       => sprintf('INQ-%04d', (int)$row['id']),
+                'channel'   => ($row['channel'] ?? 'email') === 'sms' ? 'SMS' : 'Email',
+                'topic'     => (string)$row['topic'],
+                'preview'   => mb_strimwidth((string)$row['message'], 0, 90, '…'),
+                'ts'        => $ts,
+                'dateLabel' => $ts ? date('M j, Y · g:i A', $ts) : '',
+                'unread'    => $isNew,
+            ];
+        }
+    } catch (PDOException $e) {}
+}
+
+echo json_encode([
+    'ok'        => true,
+    'serverTs'  => time(),
+    'unread'    => $unread,
+    'orders'    => $orders,
+    'inquiries' => $inquiries,
+]);
