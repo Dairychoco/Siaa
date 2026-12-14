@@ -17,11 +17,6 @@ if (!$modalLoggedIn):
     <div class="auth-modal-header">
       <span class="auth-modal-brand"><span class="eyebrow-line"></span> R88 TRADING</span>
       <h2 class="auth-modal-title" id="authModalTitle"><?= $modalMode === 'register' ? 'Create Account' : 'Sign In' ?></h2>
-      <p class="auth-modal-subtitle" id="authModalSubtitle">
-        <?= $modalMode === 'register'
-            ? 'Create your R88 Trading account to reserve stock and place orders.'
-            : 'Sign in to reserve warehouse stock and place material orders.' ?>
-      </p>
     </div>
 
     <div class="auth-tabs" role="tablist" aria-label="Authentication mode">

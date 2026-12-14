@@ -15,7 +15,6 @@
   const tabSignIn = document.getElementById('tabSignIn');
   const tabRegister = document.getElementById('tabRegister');
   const modalTitle = document.getElementById('authModalTitle');
-  const modalSubtitle = document.getElementById('authModalSubtitle');
   const authError = document.getElementById('authError');
   const authInfo = document.getElementById('authInfo');
   const registerOnlyFields = document.getElementById('registerOnlyFields');
@@ -63,9 +62,6 @@
     tabRegister.setAttribute('aria-selected', String(isReg));
 
     modalTitle.textContent = isReg ? 'Create Account' : 'Sign In';
-    modalSubtitle.textContent = isReg
-      ? 'Create your R88 Trading account to reserve stock and place orders.'
-      : 'Sign in to reserve warehouse stock and place material orders.';
 
     registerOnlyFields.classList.toggle('show', isReg);
     loginOnlyOptions.hidden = isReg;
