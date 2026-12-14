@@ -75,11 +75,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                 $pdo->beginTransaction();
 
                 ksort($orderItems);
-                $sel = $pdo->prepare("SELECT itemNumber, itemName, itemQuant FROM tbl_inventoryinfo WHERE id = ? FOR UPDATE");
+                $sel = $pdo->prepare("SELECT itemNumber, itemName, itemQuant, itemPrice, itemUnit FROM tbl_inventoryinfo WHERE id = ? FOR UPDATE");
                 $upd = $pdo->prepare("UPDATE tbl_inventoryinfo SET itemQuant = ?, itemStats = ? WHERE id = ?");
 
                 $lines = [];
                 $stockErrors = [];
+                $grandTotal = 0.0;
                 foreach ($orderItems as $id => $qty) {
                     $sel->execute([$id]);
                     $row = $sel->fetch();
@@ -96,7 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     }
                     $left = $have - $qty;
                     $upd->execute([$left, stockLabel($left)[0], $id]);
-                    $lines[] = "{$qty} x {$row['itemName']} (SKU {$row['itemNumber']})";
+                    $unitPrice = (float)($row['itemPrice'] ?? 0);
+                    $lineTotal = $unitPrice * $qty;
+                    $grandTotal += $lineTotal;
+                    $priceTag = $unitPrice > 0 ? ' @ PHP ' . number_format($unitPrice, 2) : '';
+                    $lines[] = "{$qty} x {$row['itemName']} (SKU {$row['itemNumber']}){$priceTag}";
                 }
 
                 if ($stockErrors) {
@@ -104,10 +109,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     $orderErrors = array_merge($orderErrors, $stockErrors);
                 } else {
                     $details = implode("\n", $lines);
-                    $metaLines = [
-                        "Contact: " . $orderOld['contactPhone'],
-                        "Address: " . $orderOld['deliveryAddress'],
-                    ];
+                    $metaLines = [];
+                    if ($grandTotal > 0) {
+                        $metaLines[] = "Estimated Total: PHP " . number_format($grandTotal, 2);
+                    }
+                    $metaLines[] = "Contact: " . $orderOld['contactPhone'];
+                    $metaLines[] = "Address: " . $orderOld['deliveryAddress'];
                     if ($orderOld['orderNotes'] !== '') {
                         $metaLines[] = "Remarks: " . $orderOld['orderNotes'];
                     }
@@ -140,12 +147,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     }
 }
 
-// Load orderable inventory with descriptions for Shopee-style product sheet
+// Load orderable inventory with descriptions & prices for Shopee-style product sheet
 $orderable = [];
 if ($pdo) {
     try {
         $orderable = $pdo->query(
-            "SELECT id, itemNumber, itemName, itemDesc, itemCateg, itemQuant
+            "SELECT id, itemNumber, itemName, itemDesc, itemCateg, itemQuant, itemPrice, itemUnit
              FROM tbl_inventoryinfo
              WHERE itemQuant > 0
              ORDER BY itemCateg, itemName"
@@ -165,6 +172,8 @@ foreach ($orderable as $product) {
     $rawName  = (string) ($product['itemName'] ?? '');
     $baseName = productDisplayName($rawName);
     $groupKey = $category . '::' . strtolower($baseName);
+    $price    = (float)($product['itemPrice'] ?? 0);
+    $unit     = trim((string)($product['itemUnit'] ?? ''));
 
     if (!isset($orderCategories[$category][$groupKey])) {
         $orderCategories[$category][$groupKey] = [
@@ -174,17 +183,28 @@ foreach ($orderable as $product) {
             'desc'       => trim((string)($product['itemDesc'] ?? '')) ?: 'Quality construction material from R88 Trading warehouse stock.',
             'image'      => productImagePath($rawName, $category),
             'totalStock' => 0,
+            'minPrice'   => $price > 0 ? $price : null,
+            'maxPrice'   => $price > 0 ? $price : null,
+            'unit'       => $unit,
             'variants'   => [],
         ];
     }
 
     $qty = (int)($product['itemQuant'] ?? 0);
     $orderCategories[$category][$groupKey]['totalStock'] += $qty;
+    if ($price > 0) {
+        $curMin = $orderCategories[$category][$groupKey]['minPrice'];
+        $curMax = $orderCategories[$category][$groupKey]['maxPrice'];
+        $orderCategories[$category][$groupKey]['minPrice'] = $curMin === null ? $price : min($curMin, $price);
+        $orderCategories[$category][$groupKey]['maxPrice'] = $curMax === null ? $price : max($curMax, $price);
+    }
     $orderCategories[$category][$groupKey]['variants'][] = [
         'id'    => (int)$product['id'],
         'sku'   => (string)$product['itemNumber'],
         'name'  => $rawName,
         'qty'   => $qty,
+        'price' => $price,
+        'unit'  => $unit,
         'desc'  => trim((string)($product['itemDesc'] ?? '')),
         'image' => productImagePath($rawName, $category),
     ];
@@ -245,33 +265,26 @@ foreach ($orderCategories as $category => $groups) {
     <?php endif; ?>
   </div>
 
-  <section class="order-steps" aria-label="How to order">
+  <section class="order-steps three-steps" aria-label="How to order">
     <div class="order-step">
       <span class="step-num">01</span>
       <div>
         <strong>Browse Materials</strong>
-        <small>Filter by Glass, Aluminum, Roof, or Stainless.</small>
+        <small>Filter by Glass, Aluminum, Roof, or Stainless and view live prices.</small>
       </div>
     </div>
     <div class="order-step">
       <span class="step-num">02</span>
       <div>
         <strong>Tap Product &amp; Choose Size</strong>
-        <small>Slide-up sheet shows details, sizes, and stock.</small>
+        <small>Open the slide-up sheet to check details, price, size, and quantity.</small>
       </div>
     </div>
     <div class="order-step">
       <span class="step-num">03</span>
       <div>
-        <strong>Add to Cart</strong>
-        <small>Pick quantity and add multiple items to your cart.</small>
-      </div>
-    </div>
-    <div class="order-step">
-      <span class="step-num">04</span>
-      <div>
-        <strong>Enter Address &amp; Submit</strong>
-        <small>Add contact info &amp; delivery address to confirm.</small>
+        <strong>Order Now &amp; Enter Address</strong>
+        <small>Click <b>Order Now</b> to checkout directly—or optionally add multiple items to Cart.</small>
       </div>
     </div>
   </section>
@@ -346,13 +359,23 @@ foreach ($orderCategories as $category => $groups) {
             </div>
             <div class="shop-card-body">
               <h2><?= e($prod['name']) ?></h2>
+              <?php if ($prod['minPrice'] !== null): ?>
+                <div class="shop-card-price">
+                  <?php if (abs($prod['maxPrice'] - $prod['minPrice']) < 0.01): ?>
+                    &#8369;<?= number_format($prod['minPrice'], 2) ?>
+                    <?php if ($prod['unit'] !== ''): ?><span>/ <?= e($prod['unit']) ?></span><?php endif; ?>
+                  <?php else: ?>
+                    &#8369;<?= number_format($prod['minPrice'], 2) ?> &ndash; &#8369;<?= number_format($prod['maxPrice'], 2) ?>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
               <p class="shop-card-desc"><?= e($prod['desc']) ?></p>
               <div class="shop-card-meta">
                 <span><?= $varCount ?> <?= $varCount === 1 ? 'size' : 'sizes' ?></span>
                 <span>&middot;</span>
                 <span><?= number_format($prod['totalStock']) ?> in stock</span>
               </div>
-              <span class="shop-card-cta">Select Size &amp; Add to Cart <span>↗</span></span>
+              <span class="shop-card-cta">Order Now / Select Size <span>↗</span></span>
             </div>
           </article>
         <?php endforeach; ?>
@@ -381,6 +404,7 @@ foreach ($orderCategories as $category => $groups) {
           <div class="sheet-head-info">
             <span class="sheet-cat" id="sheetCat"></span>
             <h2 id="sheetTitle"></h2>
+            <p class="sheet-price" id="sheetPrice"></p>
             <p class="sheet-stock" id="sheetStock"></p>
             <p class="sheet-sku" id="sheetSku"></p>
           </div>
@@ -410,9 +434,15 @@ foreach ($orderCategories as $category => $groups) {
           </div>
         </div>
 
-        <div class="sheet-footer">
-          <button type="button" class="btn sheet-add-btn" id="sheetAddCartBtn" onclick="addSheetToCart(false)">Add to Cart</button>
-          <button type="button" class="btn primary sheet-buy-btn" id="sheetOrderNowBtn" onclick="addSheetToCart(true)">Order Now ↗</button>
+        <div class="sheet-footer-wrap">
+          <div class="sheet-subtotal-bar" id="sheetSubtotalBar" hidden>
+            <span>Estimated Subtotal</span>
+            <strong id="sheetSubtotalVal">&#8369;0.00</strong>
+          </div>
+          <div class="sheet-footer">
+            <button type="button" class="btn sheet-add-btn" id="sheetAddCartBtn" onclick="addSheetToCart(false)">Add to Cart</button>
+            <button type="button" class="btn primary sheet-buy-btn" id="sheetOrderNowBtn" onclick="orderDirectNow()">Order Now ↗</button>
+          </div>
         </div>
       </div>
     </div>
@@ -436,6 +466,11 @@ foreach ($orderCategories as $category => $groups) {
           </div>
 
           <ul class="cart-items-list" id="cartItemsList"></ul>
+
+          <div class="cart-total-bar" id="cartTotalBar" hidden>
+            <span>Estimated Total</span>
+            <strong id="cartTotalVal">&#8369;0.00</strong>
+          </div>
 
           <form method="post" action="r88_order.php" id="orderForm" class="checkout-form">
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">

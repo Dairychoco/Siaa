@@ -1,4 +1,4 @@
-// R88 Trading — order.js (Shopee-style Product Slide-Up Sheet, Cart & Delivery Address Checkout)
+// R88 Trading — order.js (Shopee-style Product Slide-Up Sheet, Direct Order Now, Optional Cart & Address Checkout)
 (function () {
   const catalog = window.R88_CATALOG || {};
   const CART_KEY = 'r88_order_cart_v1';
@@ -7,6 +7,14 @@
   let currentProduct = null;
   let selectedVariant = null;
   let cart = loadCart();
+  let directOrderItem = null; // When non-null, checkout drawer shows direct single-item Order Now (cart untouched)
+
+  function formatPeso(amount) {
+    return '\u20B1' + Number(amount || 0).toLocaleString('en-PH', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
 
   function loadCart() {
     try {
@@ -23,7 +31,6 @@
     } catch (e) {}
   }
 
-  // If URL has ?ordered=ORD-..., clear the cart after successful checkout
   if (window.location.search.includes('ordered=')) {
     cart = [];
     saveCart();
@@ -67,14 +74,28 @@
   const sheetImg = document.getElementById('sheetImg');
   const sheetCat = document.getElementById('sheetCat');
   const sheetTitle = document.getElementById('sheetTitle');
+  const sheetPrice = document.getElementById('sheetPrice');
   const sheetStock = document.getElementById('sheetStock');
   const sheetSku = document.getElementById('sheetSku');
   const sheetDesc = document.getElementById('sheetDesc');
   const sheetVariants = document.getElementById('sheetVariants');
   const sheetQtyInput = document.getElementById('sheetQtyInput');
   const sheetQtyHint = document.getElementById('sheetQtyHint');
+  const sheetSubtotalBar = document.getElementById('sheetSubtotalBar');
+  const sheetSubtotalVal = document.getElementById('sheetSubtotalVal');
   const sheetAddBtn = document.getElementById('sheetAddCartBtn');
   const sheetOrderBtn = document.getElementById('sheetOrderNowBtn');
+
+  function updateSheetSubtotal() {
+    if (!sheetSubtotalBar || !sheetSubtotalVal) return;
+    if (!selectedVariant || !(selectedVariant.price > 0)) {
+      sheetSubtotalBar.hidden = true;
+      return;
+    }
+    const qty = Math.max(1, parseInt(sheetQtyInput.value || '1', 10));
+    sheetSubtotalVal.textContent = formatPeso(selectedVariant.price * qty);
+    sheetSubtotalBar.hidden = false;
+  }
 
   function selectVariant(variant, chipBtn) {
     selectedVariant = variant;
@@ -85,6 +106,11 @@
     });
 
     if (variant.image) sheetImg.src = variant.image;
+    if (sheetPrice) {
+      sheetPrice.textContent = variant.price > 0
+        ? formatPeso(variant.price) + (variant.unit ? ' / ' + variant.unit : '')
+        : '';
+    }
     sheetStock.textContent = variant.qty + ' units in stock';
     sheetSku.textContent = 'SKU: ' + variant.sku;
     if (variant.desc) sheetDesc.textContent = variant.desc;
@@ -100,6 +126,7 @@
     sheetQtyHint.textContent = 'Max available: ' + variant.qty;
     sheetAddBtn.disabled = false;
     sheetOrderBtn.disabled = false;
+    updateSheetSubtotal();
   }
 
   window.openProductSheet = function (productKey) {
@@ -113,6 +140,15 @@
     sheetImg.alt = prod.name;
     sheetCat.textContent = prod.category;
     sheetTitle.textContent = prod.name;
+    if (sheetPrice) {
+      if (prod.minPrice !== null && prod.minPrice !== undefined) {
+        sheetPrice.textContent = Math.abs(prod.maxPrice - prod.minPrice) < 0.01
+          ? formatPeso(prod.minPrice) + (prod.unit ? ' / ' + prod.unit : '')
+          : formatPeso(prod.minPrice) + ' – ' + formatPeso(prod.maxPrice);
+      } else {
+        sheetPrice.textContent = '';
+      }
+    }
     sheetStock.textContent = prod.totalStock + ' total units available';
     sheetSku.textContent = prod.variants.length + (prod.variants.length === 1 ? ' size option' : ' size options');
     sheetDesc.textContent = prod.desc;
@@ -124,11 +160,10 @@
       btn.className = 'variant-chip';
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
-      btn.textContent = v.name;
+      btn.textContent = v.name + (v.price > 0 ? ' · ' + formatPeso(v.price) : '');
       btn.addEventListener('click', () => selectVariant(v, btn));
       sheetVariants.appendChild(btn);
 
-      // Auto-select if there is only 1 size option
       if (prod.variants.length === 1 && idx === 0) {
         selectVariant(v, btn);
       }
@@ -140,6 +175,7 @@
       sheetQtyHint.textContent = 'Select a size above first';
       sheetAddBtn.disabled = true;
       sheetOrderBtn.disabled = true;
+      if (sheetSubtotalBar) sheetSubtotalBar.hidden = true;
     }
 
     sheet.hidden = false;
@@ -163,81 +199,120 @@
     if (isNaN(val) || val < 1) val = 1;
     if (val > max) val = max;
     sheetQtyInput.value = String(val);
+    updateSheetSubtotal();
   };
 
-  window.addSheetToCart = function (openCheckoutNow) {
-    if (!currentProduct || !selectedVariant) return;
+  function buildSheetItem() {
+    if (!currentProduct || !selectedVariant) return null;
     let qty = parseInt(sheetQtyInput.value || '1', 10);
     if (isNaN(qty) || qty < 1) qty = 1;
     if (qty > selectedVariant.qty) qty = selectedVariant.qty;
+    return {
+      id: selectedVariant.id,
+      sku: selectedVariant.sku,
+      name: selectedVariant.name,
+      category: currentProduct.category,
+      image: selectedVariant.image || currentProduct.image,
+      price: Number(selectedVariant.price || 0),
+      unit: selectedVariant.unit || '',
+      qty: qty,
+      max: selectedVariant.qty,
+    };
+  }
 
-    const existing = cart.find((item) => item.id === selectedVariant.id);
+  // Optional: Add to Cart
+  window.addSheetToCart = function () {
+    const item = buildSheetItem();
+    if (!item) return;
+
+    const existing = cart.find((c) => c.id === item.id);
     if (existing) {
-      existing.qty = Math.min(selectedVariant.qty, existing.qty + qty);
-      existing.max = selectedVariant.qty;
+      existing.qty = Math.min(item.max, existing.qty + item.qty);
+      existing.max = item.max;
+      existing.price = item.price;
     } else {
-      cart.push({
-        id: selectedVariant.id,
-        sku: selectedVariant.sku,
-        name: selectedVariant.name,
-        category: currentProduct.category,
-        image: selectedVariant.image || currentProduct.image,
-        qty: qty,
-        max: selectedVariant.qty,
-      });
+      cart.push(item);
     }
 
     saveCart();
     renderCart();
     closeProductSheet();
+    showToast('Added ' + item.qty + '\u00D7 ' + item.name + ' to cart');
+  };
 
-    if (openCheckoutNow) {
-      setTimeout(openCartDrawer, 250);
-    } else {
-      showToast('Added ' + qty + '× ' + selectedVariant.name + ' to cart');
-    }
+  // Direct Order Now (no need to add to cart!)
+  window.orderDirectNow = function () {
+    const item = buildSheetItem();
+    if (!item) return;
+    directOrderItem = item;
+    closeProductSheet();
+    setTimeout(() => openCheckoutDrawer(true), 240);
   };
 
   // -------------------------------------------------------
-  // Cart & Delivery Address Checkout Drawer
+  // Checkout Drawer (supports Direct Order OR Cart Checkout)
   // -------------------------------------------------------
   const cartDrawer = document.getElementById('cartDrawer');
+  const cartDrawerTitle = document.getElementById('cartDrawerTitle');
   const cartBadge = document.getElementById('cartBadge');
   const floatingBar = document.getElementById('floatingCartBar');
   const floatingCount = document.getElementById('floatingCartCount');
   const floatingUnits = document.getElementById('floatingCartUnits');
   const cartEmpty = document.getElementById('cartEmptyState');
   const cartList = document.getElementById('cartItemsList');
+  const cartTotalBar = document.getElementById('cartTotalBar');
+  const cartTotalVal = document.getElementById('cartTotalVal');
   const checkoutSubmitBtn = document.getElementById('checkoutSubmitBtn');
 
-  function renderCart() {
-    const totalItems = cart.length;
-    const totalUnits = cart.reduce((sum, i) => sum + i.qty, 0);
+  function activeCheckoutItems() {
+    return directOrderItem ? [directOrderItem] : cart;
+  }
 
-    if (cartBadge) cartBadge.textContent = String(totalItems);
-    if (floatingBar) floatingBar.hidden = totalItems === 0;
-    if (floatingCount) floatingCount.textContent = totalItems + (totalItems === 1 ? ' product in cart' : ' products in cart');
-    if (floatingUnits) floatingUnits.textContent = totalUnits + (totalUnits === 1 ? ' total unit' : ' total units');
-    if (cartEmpty) cartEmpty.hidden = totalItems > 0;
+  function renderCart() {
+    // Update persistent Cart badge & floating bar from actual cart
+    const cartCount = cart.length;
+    const cartUnits = cart.reduce((s, i) => s + i.qty, 0);
+    if (cartBadge) cartBadge.textContent = String(cartCount);
+    if (floatingBar) floatingBar.hidden = cartCount === 0;
+    if (floatingCount) floatingCount.textContent = cartCount + (cartCount === 1 ? ' product in cart' : ' products in cart');
+    if (floatingUnits) floatingUnits.textContent = cartUnits + (cartUnits === 1 ? ' total unit' : ' total units');
+
+    // Render active checkout items (Direct Order item OR Cart items)
+    const items = activeCheckoutItems();
+    const totalUnits = items.reduce((s, i) => s + i.qty, 0);
+    const grandTotal = items.reduce((s, i) => s + (Number(i.price || 0) * i.qty), 0);
+
+    if (cartDrawerTitle) {
+      cartDrawerTitle.textContent = directOrderItem ? 'Direct Order Checkout' : 'Your Order Cart';
+    }
+    if (cartEmpty) cartEmpty.hidden = items.length > 0;
+    if (cartTotalBar && cartTotalVal) {
+      cartTotalBar.hidden = items.length === 0 || grandTotal <= 0;
+      cartTotalVal.textContent = formatPeso(grandTotal);
+    }
     if (checkoutSubmitBtn) {
-      checkoutSubmitBtn.disabled = totalItems === 0;
-      checkoutSubmitBtn.textContent = totalItems > 0
-        ? 'Place Order (' + totalUnits + (totalUnits === 1 ? ' unit)' : ' units)')
-        : 'Add items to cart first';
+      checkoutSubmitBtn.disabled = items.length === 0;
+      checkoutSubmitBtn.textContent = items.length > 0
+        ? 'Place Order (' + (grandTotal > 0 ? formatPeso(grandTotal) : totalUnits + ' units') + ')'
+        : 'Select a product first';
     }
 
     if (!cartList) return;
     cartList.innerHTML = '';
 
-    cart.forEach((item, index) => {
+    items.forEach((item, index) => {
       const li = document.createElement('li');
       li.className = 'cart-item';
+      const lineTotal = Number(item.price || 0) * item.qty;
+      const priceText = item.price > 0
+        ? formatPeso(item.price) + (item.unit ? ' / ' + item.unit : '') + ' &middot; Subtotal: <b>' + formatPeso(lineTotal) + '</b>'
+        : 'SKU: ' + escapeHtml(item.sku);
 
       li.innerHTML =
         '<img class="cart-item-img" src="' + escapeHtml(item.image) + '" alt="">' +
         '<div class="cart-item-info">' +
           '<strong>' + escapeHtml(item.name) + '</strong>' +
-          '<small>SKU: ' + escapeHtml(item.sku) + ' &middot; Max ' + item.max + '</small>' +
+          '<small>' + priceText + '</small>' +
           '<div class="cart-item-controls">' +
             '<div class="mini-stepper">' +
               '<button type="button" data-act="dec" aria-label="Decrease">&minus;</button>' +
@@ -251,24 +326,30 @@
       li.querySelector('[data-act="dec"]').addEventListener('click', () => {
         if (item.qty > 1) {
           item.qty--;
+        } else if (directOrderItem) {
+          directOrderItem = null;
         } else {
           cart.splice(index, 1);
+          saveCart();
         }
-        saveCart();
         renderCart();
       });
 
       li.querySelector('[data-act="inc"]').addEventListener('click', () => {
         if (item.qty < item.max) {
           item.qty++;
-          saveCart();
+          if (!directOrderItem) saveCart();
           renderCart();
         }
       });
 
       li.querySelector('[data-act="rm"]').addEventListener('click', () => {
-        cart.splice(index, 1);
-        saveCart();
+        if (directOrderItem) {
+          directOrderItem = null;
+        } else {
+          cart.splice(index, 1);
+          saveCart();
+        }
         renderCart();
       });
 
@@ -276,12 +357,17 @@
     });
   }
 
-  window.openCartDrawer = function () {
+  function openCheckoutDrawer(isDirect) {
     if (!cartDrawer) return;
+    if (!isDirect) directOrderItem = null;
     renderCart();
     cartDrawer.hidden = false;
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => cartDrawer.classList.add('active'));
+  }
+
+  window.openCartDrawer = function () {
+    openCheckoutDrawer(false);
   };
 
   window.closeCartDrawer = function () {
@@ -289,7 +375,10 @@
     cartDrawer.classList.remove('active');
     document.body.style.overflow = '';
     setTimeout(() => {
-      if (!cartDrawer.classList.contains('active')) cartDrawer.hidden = true;
+      if (!cartDrawer.classList.contains('active')) {
+        cartDrawer.hidden = true;
+        directOrderItem = null;
+      }
     }, 240);
   };
 
@@ -315,17 +404,18 @@
     }, 2400);
   }
 
-  // Bind search, Escape key, and checkout submit
   const searchEl = document.getElementById('orderProductSearch');
   if (searchEl) searchEl.addEventListener('input', applyCatalogFilter);
 
   if (sheetQtyInput) {
+    sheetQtyInput.addEventListener('input', updateSheetSubtotal);
     sheetQtyInput.addEventListener('change', () => {
       if (!selectedVariant) return;
       let val = parseInt(sheetQtyInput.value || '1', 10);
       if (isNaN(val) || val < 1) val = 1;
       if (val > selectedVariant.qty) val = selectedVariant.qty;
       sheetQtyInput.value = String(val);
+      updateSheetSubtotal();
     });
   }
 
@@ -339,13 +429,14 @@
   const orderForm = document.getElementById('orderForm');
   if (orderForm) {
     orderForm.addEventListener('submit', (e) => {
-      if (cart.length === 0) {
+      const items = activeCheckoutItems();
+      if (items.length === 0) {
         e.preventDefault();
         return;
       }
       const holder = document.getElementById('orderSelections');
       holder.innerHTML = '';
-      cart.forEach((item) => {
+      items.forEach((item) => {
         [['item_id[]', item.id], ['item_qty[]', item.qty]].forEach(([name, value]) => {
           const input = document.createElement('input');
           input.type = 'hidden';
