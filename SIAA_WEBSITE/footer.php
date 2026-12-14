@@ -1,7 +1,7 @@
 <!-- Shared admin footer -->
 <footer class="footer">
   <div class="adm-footer-inner">
-    <span>&copy; <?= date('Y') ?> <strong>R88 Trading</strong>. All rights reserved.</span>
+    <span>&copy; <?= date('Y') ?> <strong>R88 Trading</strong>. All rights reserved. &middot; <a href="landingpage.php#faq">FAQs</a> &middot; <a href="r88_privacy.php">Privacy Policy</a></span>
     <span class="adm-footer-social" aria-label="Social media">
       <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z"/></svg>

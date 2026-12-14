@@ -254,15 +254,8 @@ foreach ($orderCategories as $category => $groups) {
     <div>
       <span class="eyebrow">R88 Trading Ordering</span>
       <h1>Place an Order</h1>
-      <p>Tap any product to choose size &amp; quantity, add to cart, and complete your delivery address.</p>
+      <p>Tap any product to choose size &amp; quantity, order directly or add to cart, and complete your delivery address.</p>
     </div>
-    <?php if ($loggedIn): ?>
-      <button type="button" class="cart-trigger-btn" id="openCartBtn" onclick="openCartDrawer()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>
-        <span>Cart</span>
-        <span class="cart-badge" id="cartBadge">0</span>
-      </button>
-    <?php endif; ?>
   </div>
 
   <section class="order-steps three-steps" aria-label="How to order">

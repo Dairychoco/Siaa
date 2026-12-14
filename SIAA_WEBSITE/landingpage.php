@@ -333,6 +333,48 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
     </div>
   </section>
 
+  <section class="faq-section" id="faq">
+    <div class="section-heading">
+      <div>
+        <span class="section-kicker"><span class="eyebrow-line"></span> FREQUENTLY ASKED QUESTIONS</span>
+        <h2>Common <span>questions.</span></h2>
+      </div>
+      <p>Quick answers about ordering materials, live stock, custom cuts, and delivery.</p>
+    </div>
+
+    <div class="faq-grid">
+      <details class="faq-item" open>
+        <summary>Do I need an account to browse products and prices?</summary>
+        <p>No. You can freely browse our Products, Projects, About, and live warehouse prices without signing in. You only need to sign in or create an account when you are ready to submit an order.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I place an order online?</summary>
+        <p>Go to the Orders page, tap any product to open its options, select your preferred size and quantity, then click <strong>Order Now</strong> to check out immediately—or optionally use <strong>Add to Cart</strong> to combine multiple materials in one order.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do you offer custom cut lengths and sizes?</summary>
+        <p>Yes. Long-span roofing sheets, architectural glass, polycarbonate sheets, and aluminum sections can be prepared to your project dimensions. Include your exact measurements in the Order Notes field or reach out via our Contact page.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How accurate are the stock quantities shown on the site?</summary>
+        <p>Stock counts are pulled directly from our live warehouse inventory database. When you submit an order, your requested quantities are reserved immediately so you avoid unexpected stockouts.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How will R88 Trading contact me about my order or inquiry?</summary>
+        <p>Our team responds via Email or SMS. When sending a message through our Contact Us page, you can choose whether you prefer an Email reply or an SMS text reply.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What construction materials do you supply?</summary>
+        <p>We supply Rib-Type &amp; Tile-Span roofing, Bended Flashings, Polycarbonate &amp; Architectural Glass, Aluminum profiles, Stainless Steel 304/202 sheets, WPC panels, PVC ceilings, P.E. foam insulation, and roofing accessories.</p>
+      </details>
+    </div>
+  </section>
+
   <section class="order-banner" id="contact">
     <div class="banner-mark" aria-hidden="true">R88<span>.</span></div>
     <div class="banner-copy">

@@ -14,7 +14,9 @@ $footerYear = date('Y');
       <a href="r88_products.php">Products</a>
       <a href="r88_projects.php">Projects</a>
       <a href="r88_about.php">About</a>
+      <a href="landingpage.php#faq">FAQs</a>
       <a href="r88_contact.php">Contact</a>
+      <a href="r88_privacy.php">Privacy Policy</a>
     </nav>
 
     <!-- Replace href URLs below with your official Facebook and Instagram page links -->
