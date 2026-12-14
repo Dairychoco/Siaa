@@ -157,9 +157,9 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
     <a href="r88_about.php">About</a>
     <a href="r88_contact.php">Contact</a>
     <?php if ($loggedIn): ?>
-      <a href="<?= landingEsc($orderUrl) ?>">Orders</a>
+      <a href="<?= landingEsc($orderUrl) ?>">Order</a>
     <?php else: ?>
-      <a href="<?= landingEsc($orderUrl) ?>" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
+      <a href="<?= landingEsc($orderUrl) ?>" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Order</a>
     <?php endif; ?>
   </nav>
   <?php

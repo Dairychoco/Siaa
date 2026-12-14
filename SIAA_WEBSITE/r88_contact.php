@@ -254,9 +254,9 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
     <a href="r88_about.php">About</a>
     <a class="active" href="r88_contact.php">Contact</a>
     <?php if ($loggedIn): ?>
-      <a href="r88_order.php">Orders</a>
+      <a href="r88_order.php">Order</a>
     <?php else: ?>
-      <a href="r88_order.php" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Orders</a>
+      <a href="r88_order.php" data-auth-open="login" data-auth-next="r88_order.php" data-auth-reason="Sign in or create an account to place an order.">Order</a>
     <?php endif; ?>
   </nav>
   <?php require __DIR__ . '/r88_header_actions.php'; ?>

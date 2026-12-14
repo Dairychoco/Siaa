@@ -262,7 +262,7 @@ foreach ($orderCategories as $category => $groups) {
     <a href="r88_projects.php">Projects</a>
     <a href="r88_about.php">About</a>
     <a href="r88_contact.php">Contact</a>
-    <a class="active" href="r88_order.php">Orders</a>
+    <a class="active" href="r88_order.php">Order</a>
   </nav>
   <?php require __DIR__ . '/r88_header_actions.php'; ?>
 </header>
