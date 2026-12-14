@@ -10,6 +10,16 @@ if (empty($_SESSION['csrf'])) {
 }
 
 $activePage = $activePage ?? '';
+$admAlertCount = 0;
+if (isset($pdo) && $pdo instanceof PDO) {
+    try {
+        $lowAlerts = (int)$pdo->query("SELECT COUNT(*) FROM tbl_inventoryinfo WHERE itemQuant <= 10")->fetchColumn();
+        $newOrders = (int)$pdo->query("SELECT COUNT(*) FROM tbl_orderinfo WHERE orderStatus = 'Order Received'")->fetchColumn();
+        $admAlertCount = $lowAlerts + $newOrders;
+    } catch (PDOException $e) {
+        $admAlertCount = 0;
+    }
+}
 $navItems = [
     'home' => [
         'href'  => 'homedb.php',
@@ -53,6 +63,9 @@ $navItems = [
             >
                 <svg class="adm-nav-ic" viewBox="0 0 24 24" aria-hidden="true"><?= $item['svg'] ?></svg>
                 <?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>
+                <?php if ($key === 'notifications' && $admAlertCount > 0): ?>
+                    <span class="adm-nav-badge" aria-label="<?= $admAlertCount ?> active alerts"><?= $admAlertCount > 99 ? '99+' : $admAlertCount ?></span>
+                <?php endif; ?>
             </a>
         <?php endforeach; ?>
     </nav>

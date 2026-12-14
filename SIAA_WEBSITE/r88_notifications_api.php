@@ -6,7 +6,18 @@ require_once __DIR__ . '/db.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if (empty($_SESSION['user_id']) || !$pdo) {
-    echo json_encode(['ok' => false, 'orders' => [], 'inquiries' => [], 'unread' => 0]);
+    echo json_encode([
+        'ok'           => false,
+        'orders'       => [],
+        'inquiries'    => [],
+        'unread'       => 0,
+        'statusCounts' => [
+            'Order Received'     => 0,
+            'Processing'         => 0,
+            'Ready for Delivery' => 0,
+            'Completed'          => 0,
+        ],
+    ]);
     exit;
 }
 
@@ -28,37 +39,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_
     exit;
 }
 
-$seenTs    = (int)($_SESSION['cust_notif_seen_ts'] ?? 0);
-$orders    = [];
-$inquiries = [];
-$unread    = 0;
+$seenTs       = (int)($_SESSION['cust_notif_seen_ts'] ?? 0);
+$orders       = [];
+$inquiries    = [];
+$unread       = 0;
+$statusCounts = [
+    'Order Received'     => 0,
+    'Processing'         => 0,
+    'Ready for Delivery' => 0,
+    'Completed'          => 0,
+];
 
 if ($email !== '') {
     try {
         $oStmt = $pdo->prepare(
-            "SELECT id, orderID, orderDetails, `date`, orderStatus
+            "SELECT id, orderID, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, statusUpdatedAt
              FROM tbl_orderinfo
              WHERE LOWER(email) = LOWER(?)
              ORDER BY id DESC
-             LIMIT 10"
+             LIMIT 25"
         );
         $oStmt->execute([$email]);
         foreach ($oStmt->fetchAll() as $row) {
-            $ts = !empty($row['date']) ? (int)strtotime((string)$row['date']) : 0;
-            $lines = preg_split('/\r?\n/', trim((string)$row['orderDetails']));
-            $first = $lines ? $lines[0] : 'Material order';
-            $extra = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
+            $createdTs  = !empty($row['date']) ? (int)strtotime((string)$row['date']) : 0;
+            $updatedTs  = !empty($row['statusUpdatedAt']) ? (int)strtotime((string)$row['statusUpdatedAt']) : 0;
+            $activityTs = max($createdTs, $updatedTs);
+
+            $rawDetails = trim((string)$row['orderDetails']);
+            $itemBlock  = explode("\n\nNotes:", $rawDetails)[0];
+            $lines      = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $itemBlock))));
+            $first      = $lines ? $lines[0] : 'Material order';
+            $extra      = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
+
             $status = trim((string)($row['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
-            $isNew = $ts > $seenTs;
+            if (isset($statusCounts[$status])) {
+                $statusCounts[$status]++;
+            }
+
+            $paymentMethod = trim((string)($row['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
+            $total         = (float)($row['orderTotal'] ?? 0);
+
+            $isNew = $activityTs > $seenTs;
             if ($isNew) $unread++;
+
             $orders[] = [
-                'id'        => (int)$row['id'],
-                'orderID'   => (string)$row['orderID'],
-                'summary'   => $first . $extra,
-                'status'    => $status,
-                'ts'        => $ts,
-                'dateLabel' => $ts ? date('M j, Y · g:i A', $ts) : '',
-                'unread'    => $isNew,
+                'id'            => (int)$row['id'],
+                'orderID'       => (string)$row['orderID'],
+                'summary'       => $first . $extra,
+                'itemCount'     => max(1, count($lines)),
+                'status'        => $status,
+                'paymentMethod' => $paymentMethod,
+                'total'         => $total,
+                'totalLabel'    => $total > 0 ? '₱' . number_format($total, 2) : 'Quote on review',
+                'ts'            => $activityTs,
+                'createdTs'     => $createdTs,
+                'dateLabel'     => $activityTs ? date('M j, Y · g:i A', $activityTs) : '',
+                'unread'        => $isNew,
             ];
         }
     } catch (PDOException $e) {}
@@ -73,7 +109,7 @@ if ($email !== '') {
         );
         $iStmt->execute([$email]);
         foreach ($iStmt->fetchAll() as $row) {
-            $ts = !empty($row['created_at']) ? (int)strtotime((string)$row['created_at']) : 0;
+            $ts    = !empty($row['created_at']) ? (int)strtotime((string)$row['created_at']) : 0;
             $isNew = $ts > $seenTs;
             if ($isNew) $unread++;
             $inquiries[] = [
@@ -90,9 +126,10 @@ if ($email !== '') {
 }
 
 echo json_encode([
-    'ok'        => true,
-    'serverTs'  => time(),
-    'unread'    => $unread,
-    'orders'    => $orders,
-    'inquiries' => $inquiries,
+    'ok'           => true,
+    'serverTs'     => time(),
+    'unread'       => $unread,
+    'statusCounts' => $statusCounts,
+    'orders'       => $orders,
+    'inquiries'    => $inquiries,
 ]);

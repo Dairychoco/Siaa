@@ -6,12 +6,19 @@ if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
 }
 
+$allowedPayments = [
+    'Cash on Delivery' => 'Pay cash upon warehouse delivery or pickup',
+    'GCash / E-Wallet' => 'Send payment via GCash / Maya after order confirmation',
+    'Bank Transfer'    => 'BDO / BPI transfer with receipt verification',
+];
+
 $orderErrors = [];
 $orderOld    = [
     'orderName'       => '',
     'email'           => !empty($loggedIn) ? (string)($_SESSION['email'] ?? '') : '',
     'contactPhone'    => '',
     'deliveryAddress' => '',
+    'paymentMethod'   => 'Cash on Delivery',
     'orderNotes'      => '',
 ];
 $orderItems  = [];
@@ -22,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     $orderOld['email']           = trim($_POST['email'] ?? '');
     $orderOld['contactPhone']    = trim($_POST['contactPhone'] ?? '');
     $orderOld['deliveryAddress'] = trim($_POST['deliveryAddress'] ?? '');
+    $orderOld['paymentMethod']   = trim($_POST['paymentMethod'] ?? 'Cash on Delivery');
     $orderOld['orderNotes']      = trim($_POST['orderNotes'] ?? '');
 
     if (!$loggedIn) {
@@ -42,6 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         }
         if (mb_strlen($orderOld['deliveryAddress']) < 8 || mb_strlen($orderOld['deliveryAddress']) > 400) {
             $orderErrors[] = "Please enter your complete delivery address (at least 8 characters).";
+        }
+        if (!array_key_exists($orderOld['paymentMethod'], $allowedPayments)) {
+            $orderErrors[] = "Please choose a valid payment method.";
+            $orderOld['paymentMethod'] = 'Cash on Delivery';
         }
         if (mb_strlen($orderOld['orderNotes']) > 500) {
             $orderErrors[] = "Notes can be up to 500 characters.";
@@ -114,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     if ($grandTotal > 0) {
                         $metaLines[] = "Estimated Total: PHP " . number_format($grandTotal, 2);
                     }
+                    $metaLines[] = "Payment: " . $orderOld['paymentMethod'];
                     $metaLines[] = "Contact: " . $orderOld['contactPhone'];
                     $metaLines[] = "Address: " . $orderOld['deliveryAddress'];
                     if ($orderOld['orderNotes'] !== '') {
@@ -121,16 +134,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     }
                     $details .= "\n\nNotes: " . implode(" | ", $metaLines);
 
+                    $nowStr = date('Y-m-d H:i:s');
                     $stmt = $pdo->prepare(
-                        "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`)
-                         VALUES (?, ?, ?, ?, ?)"
+                        "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, statusUpdatedAt)
+                         VALUES (?, ?, ?, ?, ?, 'Order Received', ?, ?, ?)"
                     );
                     $stmt->execute([
                         bin2hex(random_bytes(4)),
                         $orderOld['orderName'],
                         $orderOld['email'],
                         $details,
-                        date('Y-m-d H:i:s'),
+                        $nowStr,
+                        $orderOld['paymentMethod'],
+                        round($grandTotal, 2),
+                        $nowStr,
                     ]);
                     $newId   = (int) $pdo->lastInsertId();
                     $orderNo = sprintf('ORD-%04d', $newId);
@@ -499,6 +516,23 @@ foreach ($orderCategories as $category => $groups) {
             <div class="checkout-field">
               <label for="orderAddressInput">Delivery Address</label>
               <textarea id="orderAddressInput" name="deliveryAddress" rows="2" required minlength="8" maxlength="400" placeholder="House/Bldg No., Street, Barangay, City, Province"><?= e($orderOld['deliveryAddress']) ?></textarea>
+            </div>
+
+            <div class="checkout-field">
+              <label>Payment Method</label>
+              <div class="payment-options" role="radiogroup" aria-label="Payment method">
+                <?php foreach ($allowedPayments as $pmLabel => $pmHint):
+                    $pmChecked = ($orderOld['paymentMethod'] === $pmLabel);
+                ?>
+                  <label class="payment-option">
+                    <input type="radio" name="paymentMethod" value="<?= e($pmLabel) ?>" <?= $pmChecked ? 'checked' : '' ?> required>
+                    <span class="payment-option-card">
+                      <strong><?= e($pmLabel) ?></strong>
+                      <small><?= e($pmHint) ?></small>
+                    </span>
+                  </label>
+                <?php endforeach; ?>
+              </div>
             </div>
 
             <div class="checkout-field">
