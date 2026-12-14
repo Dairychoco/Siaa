@@ -6,23 +6,22 @@
     <div class="profile-modal-card notif-modal-card">
       <button type="button" class="profile-modal-close" id="closeCustNotif" aria-label="Close notifications">&times;</button>
 
-      <div class="profile-modal-banner">
+      <div class="profile-modal-banner notif-clean-banner">
         <div class="profile-modal-id">
-          <span class="profile-modal-kicker">LIVE ORDER TRACKING</span>
-          <h2 id="custNotifTitle">Your Notifications</h2>
-          <div class="profile-modal-meta">
-            <span>Updates automatically when admin changes your order status</span>
-          </div>
+          <h2 id="custNotifTitle">Notifications</h2>
         </div>
       </div>
 
       <div class="notif-modal-toolbar">
-        <span class="notif-live-dot">Live Updates</span>
-        <button type="button" class="pm-btn alt" id="markCustNotifRead" data-csrf="<?= e($_SESSION['csrf'] ?? '') ?>">Mark all read</button>
+        <div class="notif-subtabs" role="tablist" aria-label="Notification categories">
+          <button type="button" class="notif-subtab active" data-notif-tab="orders" role="tab" aria-selected="true">Order Notifications</button>
+          <button type="button" class="notif-subtab" data-notif-tab="general" role="tab" aria-selected="false">Notifications</button>
+        </div>
+        <button type="button" class="pm-btn alt sm-notif-btn" id="markCustNotifRead" data-csrf="<?= e($_SESSION['csrf'] ?? '') ?>">Mark all read</button>
       </div>
 
       <div class="notif-modal-body" id="custNotifBody">
-        <p class="pm-empty">Loading your order updates...</p>
+        <p class="pm-empty">Loading notifications...</p>
       </div>
     </div>
   </div>

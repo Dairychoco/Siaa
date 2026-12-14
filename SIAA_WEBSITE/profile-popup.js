@@ -37,6 +37,7 @@
     const STATUS_STEPS = ['Order Received', 'Processing', 'To Receive', 'Completed'];
     let lastTrigger = null;
     let currentOrderFilter = 'All';
+    let currentNotifTab = 'orders';
     let latestAccountData = null;
     let knownOrderStatuses = null;
     let bellPopTimer = null;
@@ -276,35 +277,40 @@
       const orders = data.orders || [];
       const inqs = data.inquiries || [];
 
-      if (orders.length === 0 && inqs.length === 0) {
-        notifBody.innerHTML = '<p class="pm-empty">No order updates or inquiries yet. Place an order to track it live here.</p>';
-        return;
-      }
-
       let html = '';
-      if (orders.length > 0) {
+      if (currentNotifTab === 'orders') {
         html +=
           '<div class="pm-section-head">' +
-            '<h3>Live Order Updates</h3>' +
+            '<h3>Order Notifications</h3>' +
             '<button type="button" class="pm-link-btn" data-jump-profile-orders="1">Open My Orders &rsaquo;</button>' +
           '</div>';
-        orders.slice(0, 8).forEach((ord) => {
-          html += buildOrderCardHtml(ord);
-        });
-      }
-
-      if (inqs.length > 0) {
-        html += '<div class="pm-section-head" style="margin-top:6px;"><h3>Your Inquiries</h3><a href="r88_contact.php">Contact Us ↗</a></div>';
-        inqs.slice(0, 5).forEach((iq) => {
-          html +=
-            '<article class="track-card' + (iq.unread ? ' is-unread' : '') + '">' +
-              '<div class="track-head">' +
-                '<span class="pm-badge neutral">' + esc(iq.ref) + ' &middot; ' + esc(iq.channel) + '</span>' +
-                '<span style="font-size:11px;color:#687178;" data-live-ts="' + (iq.ts || 0) + '">' + esc(fmtTs(iq.ts)) + '</span>' +
-              '</div>' +
-              '<p class="track-summary"><strong>' + esc(iq.topic) + '</strong><br><span style="color:#687178;font-size:12px;">' + esc(iq.preview) + '</span></p>' +
-            '</article>';
-        });
+        if (orders.length === 0) {
+          html += '<p class="pm-empty">No order notifications yet. Place an order to receive status updates here.</p>';
+        } else {
+          orders.slice(0, 10).forEach((ord) => {
+            html += buildOrderCardHtml(ord);
+          });
+        }
+      } else {
+        html +=
+          '<div class="pm-section-head">' +
+            '<h3>Notifications</h3>' +
+            '<a href="r88_contact.php">Contact Us ↗</a>' +
+          '</div>';
+        if (inqs.length === 0) {
+          html += '<p class="pm-empty">No general notifications or inquiry updates right now.</p>';
+        } else {
+          inqs.slice(0, 10).forEach((iq) => {
+            html +=
+              '<article class="track-card' + (iq.unread ? ' is-unread' : '') + '">' +
+                '<div class="track-head">' +
+                  '<span class="pm-badge neutral">' + esc(iq.ref) + ' &middot; ' + esc(iq.channel) + '</span>' +
+                  '<span style="font-size:11px;color:#687178;" data-live-ts="' + (iq.ts || 0) + '">' + esc(fmtTs(iq.ts)) + '</span>' +
+                '</div>' +
+                '<p class="track-summary"><strong>' + esc(iq.topic) + '</strong><br><span style="color:#687178;font-size:12px;">' + esc(iq.preview) + '</span></p>' +
+              '</article>';
+          });
+        }
       }
 
       notifBody.innerHTML = html;
@@ -428,6 +434,19 @@
       if (filterTrig) {
         e.preventDefault();
         setOrderFilter(filterTrig.getAttribute('data-order-filter') || 'All');
+        return;
+      }
+
+      const notifTabBtn = e.target.closest('[data-notif-tab]');
+      if (notifTabBtn && notifModal) {
+        e.preventDefault();
+        currentNotifTab = notifTabBtn.getAttribute('data-notif-tab') || 'orders';
+        notifModal.querySelectorAll('[data-notif-tab]').forEach((b) => {
+          const act = b === notifTabBtn;
+          b.classList.toggle('active', act);
+          b.setAttribute('aria-selected', String(act));
+        });
+        if (latestAccountData) renderNotifs(latestAccountData);
         return;
       }
 

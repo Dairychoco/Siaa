@@ -259,13 +259,52 @@
   border: 2px solid #ffffff;
 }
 
+.notif-clean-banner {
+  padding: 20px 54px 18px 22px;
+}
+
+.notif-clean-banner h2 {
+  margin: 0;
+}
+
 .notif-modal-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 10px 20px;
   background: #faf9f6;
   border-bottom: 1px solid #eceae4;
+}
+
+.notif-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-subtab {
+  padding: 7px 12px;
+  border: 1px solid #e0ded7;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #687178;
+  font: 700 12px "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: 0.16s;
+}
+
+.notif-subtab.active {
+  background: #171b1e;
+  border-color: #171b1e;
+  color: #ffffff;
+}
+
+.sm-notif-btn {
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  font-size: 11px !important;
 }
 
 .notif-live-dot {
