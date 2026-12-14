@@ -6,7 +6,11 @@ if (empty($_SESSION['csrf'])) {
 }
 
 $orderErrors = [];
-$orderOld    = ['orderName' => '', 'email' => '', 'orderNotes' => ''];
+$orderOld    = [
+    'orderName'  => '',
+    'email'      => !empty($loggedIn) ? (string)($_SESSION['email'] ?? '') : '',
+    'orderNotes' => '',
+];
 $orderItems  = [];
 $orderDone   = trim((string) ($_GET['ordered'] ?? ''));
 
@@ -162,7 +166,7 @@ foreach ($orderCategories as $category => $groups) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="order.css">
+<link rel="stylesheet" href="order.css?v=<?= filemtime(__DIR__ . '/order.css') ?>">
 <link rel="stylesheet" href="profile-menu.css">
 <link rel="stylesheet" href="auth_modal.css?v=<?= filemtime(__DIR__ . '/auth_modal.css') ?>">
 <link rel="stylesheet" href="site_footer.css?v=<?= filemtime(__DIR__ . '/site_footer.css') ?>">
@@ -220,52 +224,92 @@ foreach ($orderCategories as $category => $groups) {
     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
     <input type="hidden" name="place_order" value="1">
 
-    <label>Your name
-      <input type="text" name="orderName" required maxlength="255" value="<?= e($orderOld['orderName']) ?>">
-    </label>
+    <div class="order-field-row">
+      <label>Your name
+        <input type="text" name="orderName" required maxlength="255" placeholder="Juan Dela Cruz" value="<?= e($orderOld['orderName']) ?>">
+      </label>
 
-    <label>Email
-      <input type="email" name="email" required maxlength="255" value="<?= e($orderOld['email']) ?>">
-    </label>
+      <label>Email
+        <input type="email" name="email" required maxlength="255" placeholder="name@company.com" value="<?= e($orderOld['email']) ?>">
+      </label>
+    </div>
 
-    <label>Products</label>
+    <div class="order-section-head">
+      <div>
+        <span class="order-step-label">Products</span>
+        <p class="hint" style="margin:4px 0 0;">Start by selecting a material category below, then choose a size and quantity.</p>
+      </div>
+      <div class="order-search-wrap" id="orderSearchWrap" hidden>
+        <input type="search" id="orderProductSearch" placeholder="Filter products in this category..." aria-label="Filter products">
+      </div>
+    </div>
 
     <?php if (!$orderable): ?>
       <p class="empty">No products are available to order right now.</p>
     <?php else: ?>
-      <p class="hint">Choose a material tab, then select a product size and quantity.</p>
-      <div class="order-tabs" role="tablist">
+      <div class="order-tabs" role="tablist" aria-label="Material categories">
+        <button type="button" class="active" data-order-category="__blank__" role="tab" aria-selected="true" onclick="showOrderCategory('__blank__')">
+          Select Material
+        </button>
         <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue; ?>
-          <button type="button" data-order-category="<?= e($cat) ?>" onclick="showOrderCategory('<?= e($cat) ?>')"><?= e($cat) ?></button>
+          <button type="button" data-order-category="<?= e($cat) ?>" role="tab" aria-selected="false" onclick="showOrderCategory('<?= e($cat) ?>')">
+            <?= e($cat) ?> <span class="tab-count"><?= count($groups) ?></span>
+          </button>
         <?php endforeach; ?>
       </div>
 
       <div id="orderSelections"></div>
 
+      <!-- 1st Tab: Blank default state so products start at the 2nd tab -->
+      <section class="order-panel order-blank-panel" data-order-panel="__blank__">
+        <div class="order-blank-box">
+          <strong>No material category selected yet</strong>
+          <p>Choose <b>Glass</b>, <b>Aluminum</b>, or <b>Roof</b> above to view available products, sizes, and live stock counts.</p>
+        </div>
+      </section>
+
       <?php foreach ($orderCategories as $cat => $groups): if (!$groups) continue; ?>
         <section class="order-panel" data-order-panel="<?= e($cat) ?>" hidden>
           <div class="order-grid">
-            <?php foreach ($groups as $group): ?>
-              <article class="order-card">
-                <h2><?= e($group['name']) ?></h2>
-                <label>Size
+            <?php foreach ($groups as $group):
+                $varCount = count($group['variants']);
+            ?>
+              <article class="order-card" data-product-name="<?= e(strtolower($group['name'])) ?>">
+                <div class="order-card-head">
+                  <div>
+                    <h2><?= e($group['name']) ?></h2>
+                    <span class="variant-meta"><?= $varCount ?> <?= $varCount === 1 ? 'size' : 'sizes' ?> available</span>
+                  </div>
+                  <button type="button" class="card-clear-btn" onclick="clearOrderCard(this)" hidden>Clear</button>
+                </div>
+                <label>Size / Specification
                   <select class="size-select" onchange="syncOrderProduct(this)" aria-label="Choose size for <?= e($group['name']) ?>">
                     <option value="">Select a size...</option>
                     <?php foreach ($group['variants'] as $variant): ?>
-                      <option value="<?= (int) $variant['id'] ?>"><?= e($variant['itemName']) ?> · <?= (int) $variant['itemQuant'] ?> in stock</option>
+                      <option value="<?= (int) $variant['id'] ?>" data-label="<?= e($variant['itemName']) ?>" data-max="<?= (int) $variant['itemQuant'] ?>">
+                        <?= e($variant['itemName']) ?> &middot; <?= (int) $variant['itemQuant'] ?> in stock
+                      </option>
                     <?php endforeach; ?>
                   </select>
                 </label>
                 <label class="qty-label">Quantity
-                  <input type="number" class="product-qty" min="1" step="1" value="1" disabled>
+                  <input type="number" class="product-qty" min="1" step="1" value="1" oninput="updateOrderSummary()" disabled>
                 </label>
               </article>
             <?php endforeach; ?>
           </div>
+          <p class="order-no-match" hidden>No products in <?= e($cat) ?> match your filter.</p>
         </section>
       <?php endforeach; ?>
 
-      <p class="hint">Select a size on at least one product before submitting.</p>
+      <!-- Live Selected Items Summary -->
+      <div class="order-summary" id="orderSummary" hidden>
+        <div class="order-summary-head">
+          <strong>Selected Items</strong>
+          <span id="orderSummaryCount">0 items</span>
+        </div>
+        <ul class="order-summary-list" id="orderSummaryList"></ul>
+      </div>
     <?php endif; ?>
 
     <label>Notes <span class="optional">(optional)</span>
@@ -278,7 +322,7 @@ foreach ($orderCategories as $category => $groups) {
 </main>
 
 <?php if ($loggedIn): ?>
-<script src="order.js"></script>
+<script src="order.js?v=<?= filemtime(__DIR__ . '/order.js') ?>"></script>
 <?php endif; ?>
 <?php require __DIR__ . '/site_footer.php'; ?>
 <?php require __DIR__ . '/auth_modal.php'; ?>
