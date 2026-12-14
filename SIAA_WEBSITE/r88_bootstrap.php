@@ -7,14 +7,13 @@ if (empty($_SESSION['csrf'])) {
 }
 
 $loggedIn = !empty($_SESSION['user_id']);
+$isAdmin  = false;
 if ($loggedIn && $pdo) {
     $currentRole = refreshRole($pdo);
     if ($currentRole === null) {
         $loggedIn = false;
     } elseif ($currentRole === 'admin') {
-        // Admins belong on the dashboard
-        header("Location: homedb.php");
-        exit;
+        $isAdmin = true;
     }
 }
 

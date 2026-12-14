@@ -177,6 +177,19 @@ button {
   color: var(--ink);
 }
 
+.btn.header-admin {
+  padding: 11px 19px;
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.btn.header-admin:hover {
+  background: var(--gold-light);
+  border-color: var(--gold-light);
+}
+
 .btn.primary,
 .btn.ghost {
   min-height: 48px;

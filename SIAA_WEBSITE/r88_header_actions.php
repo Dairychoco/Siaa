@@ -1,4 +1,7 @@
 <?php if (!empty($loggedIn)): ?>
+  <?php if (!empty($isAdmin)): ?>
+    <a class="auth-header-btn admin-dash" href="homedb.php">Dashboard</a>
+  <?php endif; ?>
   <?php require __DIR__ . '/profile_menu.php'; ?>
   <form class="logout-form" method="post" action="logout.php">
     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf'] ?? '') ?>">

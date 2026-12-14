@@ -1,5 +1,5 @@
 <?php
-// Top navigation shared by all admin pages (modules + logout).
+// Top navigation shared by all admin pages (modules + storefront link + logout).
 // Set $activePage before including: home | inventory | orders | notifications | reports
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -11,38 +11,57 @@ if (empty($_SESSION['csrf'])) {
 
 $activePage = $activePage ?? '';
 $navItems = [
-    'home'          => ['homedb.php',       '🏠', 'Dashboard'],
-    'inventory'     => ['inventory.php',    '📦', 'Inventory'],
-    'orders'        => ['order.php',        '🛒', 'Orders'],
-    'notifications' => ['notification.php', '🔔', 'Notifications'],
-    'reports'       => ['reports.php',      '📊', 'Reports'],
+    'home' => [
+        'href'  => 'homedb.php',
+        'label' => 'Dashboard',
+        'svg'   => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    ],
+    'inventory' => [
+        'href'  => 'inventory.php',
+        'label' => 'Inventory',
+        'svg'   => '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    ],
+    'orders' => [
+        'href'  => 'order.php',
+        'label' => 'Orders',
+        'svg'   => '<path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H6.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/>',
+    ],
+    'notifications' => [
+        'href'  => 'notification.php',
+        'label' => 'Notifications',
+        'svg'   => '<path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+    ],
+    'reports' => [
+        'href'  => 'reports.php',
+        'label' => 'Reports',
+        'svg'   => '<rect x="4" y="12" width="4" height="8"/><rect x="10" y="4" width="4" height="16"/><rect x="16" y="9" width="4" height="11"/>',
+    ],
 ];
 ?>
 
-<div class="adm-nav" role="navigation" aria-label="Admin modules">
-    <a class="adm-brand" href="homedb.php" aria-label="R88 Trading dashboard">
+<header class="adm-nav" role="navigation" aria-label="Admin modules">
+    <a class="adm-brand" href="homedb.php" aria-label="R88 Trading Admin Dashboard">
         <img src="logo.png" alt="R88 Trading">
     </a>
 
-    <div class="adm-links">
-        <?php foreach ($navItems as $key => [$href, $icon, $label]): ?>
+    <nav class="adm-links" aria-label="Admin sections">
+        <?php foreach ($navItems as $key => $item): ?>
             <a
-                href="<?php echo htmlspecialchars($href, ENT_QUOTES, 'UTF-8'); ?>"
-                class="<?php echo $activePage === $key ? 'active' : ''; ?>"
-                <?php echo $activePage === $key ? 'aria-current="page"' : ''; ?>
+                href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>"
+                class="<?= $activePage === $key ? 'active' : '' ?>"
+                <?= $activePage === $key ? 'aria-current="page"' : '' ?>
             >
-                <span aria-hidden="true"><?php echo $icon; ?></span>
-                <?php echo htmlspecialchars($label, ENT_QUOTES, 'UTF-8'); ?>
+                <svg class="adm-nav-ic" viewBox="0 0 24 24" aria-hidden="true"><?= $item['svg'] ?></svg>
+                <?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>
             </a>
         <?php endforeach; ?>
-    </div>
+    </nav>
 
-    <form method="post" action="logout.php" class="adm-logout">
-        <input
-            type="hidden"
-            name="csrf"
-            value="<?php echo htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8'); ?>"
-        >
-        <button type="submit" class="adm-btn alt">Logout</button>
-    </form>
-</div>
+    <div class="adm-nav-right">
+        <a href="landingpage.php" class="adm-btn alt">View Site</a>
+        <form method="post" action="logout.php" class="adm-logout">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
+            <button type="submit" class="adm-btn dark">Logout</button>
+        </form>
+    </div>
+</header>

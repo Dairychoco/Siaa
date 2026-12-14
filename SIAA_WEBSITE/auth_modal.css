@@ -45,6 +45,22 @@
   color: #171b1e;
 }
 
+.auth-header-btn.admin-dash {
+  margin-left: auto;
+  border: 1px solid #d6a34d;
+  background: #d6a34d;
+  color: #171b1e;
+}
+
+.auth-header-btn.admin-dash:hover {
+  background: #edc77f;
+  border-color: #edc77f;
+}
+
+.site-header .auth-header-btn.admin-dash + .profile-menu {
+  margin-left: 0;
+}
+
 /* Modal Overlay */
 .auth-modal-overlay[hidden] {
   display: none;

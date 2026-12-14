@@ -160,7 +160,11 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
   </nav>
   <div class="header-actions">
     <?php if ($loggedIn): ?>
-      <a class="btn header-ghost" href="<?= landingEsc($dashboardUrl) ?>">Dashboard</a>
+      <?php if ($isAdmin): ?>
+        <a class="btn header-admin" href="homedb.php">Dashboard</a>
+      <?php else: ?>
+        <a class="btn header-ghost" href="r88_home.php">Home</a>
+      <?php endif; ?>
       <form class="logout-form" method="post" action="logout.php">
         <input type="hidden" name="csrf" value="<?= landingEsc($_SESSION['csrf']) ?>">
         <button class="logout-btn" type="submit">Log Out</button>
