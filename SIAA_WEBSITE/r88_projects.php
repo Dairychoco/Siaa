@@ -209,9 +209,7 @@ $projects = [
   </div>
 </div>
 
-<footer class="site-footer">
-  <?= e($siteName) ?> <span>&middot;</span> Roofing, Glass &amp; Aluminum Supply &amp; Fabrication.
-</footer>
+<?php require __DIR__ . '/site_footer.php'; ?>
 
 <script>
 (function () {
