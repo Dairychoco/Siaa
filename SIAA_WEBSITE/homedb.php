@@ -160,11 +160,14 @@ try {
 } catch (PDOException $e) {}
 
 $orderTotal = 0;
+$orderRevenue = 0.0;
 $recentOrders = [];
 try {
-    $orderTotal = (int)$pdo->query("SELECT COUNT(*) FROM tbl_orderinfo")->fetchColumn();
+    $oSum = $pdo->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(orderTotal), 0) AS rev FROM tbl_orderinfo")->fetch();
+    $orderTotal   = (int)($oSum['cnt'] ?? 0);
+    $orderRevenue = (float)($oSum['rev'] ?? 0);
     $recentOrders = $pdo->query(
-        "SELECT orderID, orderName, email, `date`
+        "SELECT orderID, orderName, email, `date`, orderStatus, paymentMethod, orderTotal
          FROM tbl_orderinfo
          ORDER BY id DESC
          LIMIT 5"
@@ -251,6 +254,11 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
             <b><?= $orderTotal ?></b>
             <small>Total recorded orders</small>
         </div>
+        <div class="adm-stat stat-gold">
+            <span>Total Order Value</span>
+            <b>&#8369;<?= number_format($orderRevenue, 2) ?></b>
+            <small>Combined value of all orders</small>
+        </div>
     </section>
 
     <!-- Operational Snapshot: Recent Orders & Stock Alerts -->
@@ -266,19 +274,25 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                 <div class="adm-table-wrap">
                     <table>
                         <thead>
-                            <tr><th>Order ID</th><th>Customer</th><th>Placed</th></tr>
+                            <tr><th>Order ID</th><th>Customer</th><th>Total &amp; Payment</th><th>Placed</th></tr>
                         </thead>
                         <tbody>
                         <?php foreach ($recentOrders as $ord):
                             $ordTs   = !empty($ord['date']) ? strtotime((string)$ord['date']) : false;
                             $ordFull = $ordTs ? date('M j, Y', $ordTs) : (string)($ord['date'] ?? '');
                             $ordRel  = $ordTs ? formatRelativeTime($ordTs) : $ordFull;
+                            $ordVal  = (float)($ord['orderTotal'] ?? 0);
+                            $ordPay  = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
                         ?>
                             <tr>
                                 <td class="adm-nowrap"><span class="adm-badge admin"><?= adminEsc($ord['orderID']) ?></span></td>
                                 <td>
                                     <strong><?= adminEsc($ord['orderName']) ?></strong>
                                     <span class="adm-sub"><?= adminEsc($ord['email']) ?></span>
+                                </td>
+                                <td class="adm-nowrap">
+                                    <strong><?= $ordVal > 0 ? '&#8369;' . number_format($ordVal, 2) : 'Quote' ?></strong>
+                                    <span class="adm-sub"><?= adminEsc($ordPay) ?></span>
                                 </td>
                                 <td class="adm-nowrap" title="<?= adminEsc($ordFull) ?>">
                                     <strong data-live-ts="<?= $ordTs ? (int)$ordTs : 0 ?>"><?= adminEsc($ordRel) ?></strong>

@@ -64,7 +64,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         $status = trim((string)($_POST['orderStatus'] ?? 'Order Received'));
         if ($updId > 0 && in_array($status, $allowedStatuses, true)) {
             try {
-                $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ? WHERE id = ?")->execute([$status, $updId]);
+                $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ?, statusUpdatedAt = NOW() WHERE id = ?")->execute([$status, $updId]);
                 $flash = ['type' => 'ok', 'msg' => "Order status updated to '{$status}'."];
             } catch (PDOException $e) {
                 $flash = ['type' => 'err', 'msg' => 'Unable to update order status right now.'];
@@ -106,6 +106,7 @@ unset($_SESSION['order_flash']);
 $orders = [];
 $dbError = false;
 $totalUnits = 0;
+$totalRevenue = 0.0;
 $thisMonthCount = 0;
 $uniqueEmails = [];
 $monthPrefix = date('Y-m');
@@ -113,7 +114,7 @@ $monthPrefix = date('Y-m');
 if ($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus
+            "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, orderTotal
              FROM tbl_orderinfo
              ORDER BY id DESC"
         )->fetchAll();
@@ -122,6 +123,7 @@ if ($pdo) {
             $parsed = parseOrderDetails((string)($row['orderDetails'] ?? ''));
             $row['parsed'] = $parsed;
             $totalUnits += $parsed['units'];
+            $totalRevenue += (float)($row['orderTotal'] ?? 0);
 
             $dateStr = (string)($row['date'] ?? '');
             if (strpos($dateStr, $monthPrefix) === 0) {
@@ -188,6 +190,11 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
             <b><?= $totalOrders ?></b>
             <small>All recorded customer orders</small>
         </div>
+        <div class="adm-stat stat-gold">
+            <span>Total Order Value</span>
+            <b>&#8369;<?= number_format($totalRevenue, 2) ?></b>
+            <small>Combined revenue across orders</small>
+        </div>
         <div class="adm-stat">
             <span>Total Units Ordered</span>
             <b><?= number_format($totalUnits) ?></b>
@@ -196,12 +203,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
         <div class="adm-stat">
             <span>Orders This Month</span>
             <b><?= $thisMonthCount ?></b>
-            <small><?= ordEsc(date('F Y')) ?></small>
-        </div>
-        <div class="adm-stat">
-            <span>Unique Customers</span>
-            <b><?= count($uniqueEmails) ?></b>
-            <small>Distinct ordering emails</small>
+            <small><?= ordEsc(date('F Y')) ?> &middot; <?= count($uniqueEmails) ?> customers</small>
         </div>
     </section>
 
@@ -229,6 +231,7 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                             <th>Order ID</th>
                             <th>Customer</th>
                             <th>Ordered Items</th>
+                            <th>Total &amp; Payment</th>
                             <th>Status</th>
                             <th>Units</th>
                             <th>Placed</th>
@@ -278,6 +281,14 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                                 <?php if ($parsed['notes'] !== ''): ?>
                                     <div class="adm-order-note"><strong>Note:</strong> <?= ordEsc($parsed['notes']) ?></div>
                                 <?php endif; ?>
+                            </td>
+                            <td class="adm-nowrap">
+                                <?php
+                                    $oAmt = (float)($ord['orderTotal'] ?? 0);
+                                    $oPay = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
+                                ?>
+                                <strong><?= $oAmt > 0 ? '&#8369;' . number_format($oAmt, 2) : 'Quote' ?></strong>
+                                <span class="adm-sub"><?= ordEsc($oPay) ?></span>
                             </td>
                             <td class="adm-nowrap">
                                 <?php $curStatus = trim((string)($ord['orderStatus'] ?? 'Order Received')) ?: 'Order Received'; ?>
