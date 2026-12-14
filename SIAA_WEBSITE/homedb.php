@@ -162,6 +162,8 @@ try {
 $orderTotal = 0;
 $orderRevenue = 0.0;
 $recentOrders = [];
+$ratingStats = ['count' => 0, 'avg' => 0.0];
+$recentRatings = [];
 try {
     $oSum = $pdo->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(orderTotal), 0) AS rev FROM tbl_orderinfo")->fetch();
     $orderTotal   = (int)($oSum['cnt'] ?? 0);
@@ -171,6 +173,20 @@ try {
          FROM tbl_orderinfo
          ORDER BY id DESC
          LIMIT 5"
+    )->fetchAll();
+} catch (PDOException $e) {}
+
+try {
+    $rSum = $pdo->query("SELECT COUNT(*) AS cnt, COALESCE(AVG(rating), 0) AS avg_r FROM tbl_order_ratings")->fetch();
+    $ratingStats = [
+        'count' => (int)($rSum['cnt'] ?? 0),
+        'avg'   => (float)($rSum['avg_r'] ?? 0),
+    ];
+    $recentRatings = $pdo->query(
+        "SELECT order_code, customer_name, customer_email, rating, review, updated_at
+         FROM tbl_order_ratings
+         ORDER BY updated_at DESC, id DESC
+         LIMIT 6"
     )->fetchAll();
 } catch (PDOException $e) {}
 
@@ -258,6 +274,11 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
             <span>Total Order Value</span>
             <b>&#8369;<?= number_format($orderRevenue, 2) ?></b>
             <small>Combined value of all orders</small>
+        </div>
+        <div class="adm-stat stat-gold">
+            <span>Customer Rating</span>
+            <b><?= $ratingStats['count'] > 0 ? number_format($ratingStats['avg'], 1) . ' &#9733;' : '&mdash;' ?></b>
+            <small><?= $ratingStats['count'] > 0 ? $ratingStats['count'] . ' rated order' . ($ratingStats['count'] === 1 ? '' : 's') : 'No ratings submitted yet' ?></small>
         </div>
     </section>
 
@@ -348,6 +369,63 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                 </div>
             <?php endif; ?>
         </div>
+    </section>
+
+    <!-- Customer Ratings & Reviews -->
+    <section class="adm-card" style="margin-bottom:24px;" aria-label="Customer ratings and reviews">
+        <div class="adm-card-h">
+            <div>
+                <h2>Customer Ratings &amp; Reviews <span class="adm-count">(<?= $ratingStats['count'] ?>)</span></h2>
+                <p class="adm-card-sub">Ratings submitted by customers after their orders are marked Completed.</p>
+            </div>
+            <a href="order.php" class="adm-link">Manage orders ↗</a>
+        </div>
+        <?php if (!$recentRatings): ?>
+            <div class="adm-empty">No customer ratings yet. Ratings appear here once customers review completed orders.</div>
+        <?php else: ?>
+            <div class="adm-table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Order ID</th><th>Customer</th><th>Rating</th><th>Review</th><th>Updated</th></tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($recentRatings as $rt):
+                        $rtVal = max(1, min(5, (int)$rt['rating']));
+                        $rtTs  = !empty($rt['updated_at']) ? strtotime((string)$rt['updated_at']) : false;
+                        $rtFmt = $rtTs ? date('M j, Y · g:i A', $rtTs) : '';
+                        $rtRel = $rtTs ? formatRelativeTime($rtTs) : '';
+                    ?>
+                        <tr>
+                            <td class="adm-nowrap"><span class="adm-badge admin"><?= adminEsc($rt['order_code']) ?></span></td>
+                            <td class="adm-nowrap">
+                                <strong><?= adminEsc($rt['customer_name']) ?></strong>
+                                <span class="adm-sub"><?= adminEsc($rt['customer_email']) ?></span>
+                            </td>
+                            <td class="adm-nowrap">
+                                <span class="adm-stars" aria-label="<?= $rtVal ?> out of 5 stars">
+                                    <?php for ($s = 1; $s <= 5; $s++): ?>
+                                        <span class="<?= $s <= $rtVal ? 'adm-star-on' : 'adm-star-off' ?>">&#9733;</span>
+                                    <?php endfor; ?>
+                                </span>
+                                <strong style="margin-left:4px;"><?= $rtVal ?>/5</strong>
+                            </td>
+                            <td>
+                                <?php if (trim((string)$rt['review']) !== ''): ?>
+                                    <span>&ldquo;<?= adminEsc($rt['review']) ?>&rdquo;</span>
+                                <?php else: ?>
+                                    <span class="adm-sub">No written comment</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="adm-nowrap" title="<?= adminEsc($rtFmt) ?>">
+                                <strong data-live-ts="<?= $rtTs ? (int)$rtTs : 0 ?>"><?= adminEsc($rtRel) ?></strong>
+                                <span class="adm-sub"><?= adminEsc($rtFmt) ?></span>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
     </section>
 
     <!-- Separated Accounts Directory: Administrators -->
