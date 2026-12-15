@@ -40,14 +40,16 @@ $curUid = (int)($_SESSION['user_id'] ?? 0);
 $acct   = trim((string)($_GET['account'] ?? $_POST['account_number'] ?? ''));
 
 // Auto-fill from previously linked wallet or saved user phone if not provided
-if ($acct === '' && $pdo && $curUid > 0) {
+$isCurrentlyLinked = false;
+if ($pdo && $curUid > 0) {
     try {
         $st = $pdo->prepare('SELECT account_number FROM tbl_user_wallets WHERE user_id = ? AND provider = ? LIMIT 1');
         $st->execute([$curUid, $prov]);
         $savedWallet = (string)$st->fetchColumn();
         if ($savedWallet !== '') {
-            $acct = $savedWallet;
-        } else {
+            $isCurrentlyLinked = true;
+            if ($acct === '') $acct = $savedWallet;
+        } elseif ($acct === '') {
             $st2 = $pdo->prepare('SELECT phone FROM users WHERE id = ? LIMIT 1');
             $st2->execute([$curUid]);
             $savedPhone = trim((string)$st2->fetchColumn());
@@ -56,9 +58,10 @@ if ($acct === '' && $pdo && $curUid > 0) {
     } catch (PDOException $e) {}
 }
 
-$err    = '';
-$linked = false;
-$masked = '';
+$err      = '';
+$linked   = false;
+$unlinked = false;
+$masked   = '';
 
 function maskAuthWallet(string $num): string {
     $d = preg_replace('/\D+/', '', $num);
@@ -68,6 +71,20 @@ function maskAuthWallet(string $num): string {
 
 $hasInitialAcct = strlen(preg_replace('/\D+/', '', $acct)) >= 10;
 $displayMasked  = $hasInitialAcct ? maskAuthWallet($acct) : '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['unlink_wallet'])) {
+    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        $err = 'Session expired. Please close this window and try again.';
+    } elseif ($pdo && $curUid > 0) {
+        try {
+            $pdo->prepare('DELETE FROM tbl_user_wallets WHERE user_id = ? AND provider = ?')->execute([$curUid, $prov]);
+            $unlinked = true;
+            $isCurrentlyLinked = false;
+        } catch (PDOException $e) {
+            $err = 'Unable to unlink account right now.';
+        }
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
     if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
@@ -328,7 +345,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
       <div class="wa-merchant-bar">R88 TRADING</div>
 
       <div class="wa-body">
-        <?php if ($linked): ?>
+        <?php if ($unlinked): ?>
+          <div class="wa-ok">
+            <div class="wa-ok-ic" style="background:#fef2f2;color:#dc2626;">&#10005;</div>
+            <h2 style="margin:0 0 8px;font:800 18px 'Manrope',sans-serif;color:#1c2430;"><?= e($prov) ?> Unlinked</h2>
+            <p style="margin:0 0 20px;font-size:13.5px;color:#5b6572;line-height:1.5;">
+              Your <?= e($prov) ?> account has been unlinked from <strong>R88 Trading</strong>.
+            </p>
+            <button type="button" class="wa-btn" onclick="finishUnlink()">Return to Checkout</button>
+          </div>
+          <script>
+            function finishUnlink() {
+              if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({
+                  type: 'r88_wallet_unlinked',
+                  provider: <?= json_encode($prov) ?>
+                }, window.location.origin);
+                window.close();
+              } else {
+                window.location.href = 'r88_order.php';
+              }
+            }
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage({
+                type: 'r88_wallet_unlinked',
+                provider: <?= json_encode($prov) ?>
+              }, window.location.origin);
+            }
+          </script>
+        <?php elseif ($linked): ?>
           <div class="wa-ok">
             <div class="wa-ok-ic">&#10003;</div>
             <h2 style="margin:0 0 8px;font:800 18px 'Manrope',sans-serif;color:#1c2430;"><?= e($prov) ?> Authorized</h2>
@@ -408,6 +453,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
 
             <button type="submit" class="wa-btn" id="waSubmitBtn">Authorize</button>
           </form>
+
+          <?php if ($isCurrentlyLinked): ?>
+            <form method="post" action="r88_wallet_auth.php" style="margin-top:10px;">
+              <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+              <input type="hidden" name="provider" value="<?= e($prov) ?>">
+              <input type="hidden" name="unlink_wallet" value="1">
+              <button type="submit" style="width:100%;padding:11px 16px;border:1px solid #fecaca;border-radius:999px;background:#fff5f5;color:#b91c1c;font:700 13px 'DM Sans',sans-serif;cursor:pointer;">
+                Unlink <?= e($prov) ?> Account
+              </button>
+            </form>
+          <?php endif; ?>
 
           <script>
             (function () {

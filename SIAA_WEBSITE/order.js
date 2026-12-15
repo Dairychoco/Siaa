@@ -509,6 +509,18 @@
         walletFeedback.textContent = d.provider + ' account authorized & linked!';
         walletFeedback.hidden = false;
       }
+    } else if (d.type === 'r88_wallet_unlinked' && d.provider) {
+      delete linkedWallets[d.provider];
+      const pill = document.querySelector('[data-wallet-pill="' + d.provider + '"]');
+      if (pill) {
+        pill.classList.remove('is-linked');
+        pill.textContent = 'Link App';
+      }
+      if (walletFeedback) {
+        walletFeedback.className = 'wallet-link-feedback err';
+        walletFeedback.textContent = d.provider + ' account unlinked.';
+        walletFeedback.hidden = false;
+      }
     }
   });
 
