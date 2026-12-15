@@ -50,6 +50,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
             $err = 'Database unavailable. Please try again.';
         } else {
             try {
+                $pdo->exec(
+                    "CREATE TABLE IF NOT EXISTS tbl_user_wallets (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT NOT NULL,
+                        provider VARCHAR(32) NOT NULL,
+                        account_number VARCHAR(30) NOT NULL,
+                        linked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        UNIQUE KEY uniq_user_provider (user_id, provider)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+                );
                 $pdo->prepare(
                     "INSERT INTO tbl_user_wallets (user_id, provider, account_number)
                      VALUES (?, ?, ?)

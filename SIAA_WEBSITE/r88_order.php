@@ -48,6 +48,16 @@ $linkedWallets = [];
 $curUid = !empty($loggedIn) ? (int)($_SESSION['user_id'] ?? 0) : 0;
 if ($pdo && $curUid > 0) {
     try {
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS tbl_user_wallets (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                provider VARCHAR(32) NOT NULL,
+                account_number VARCHAR(30) NOT NULL,
+                linked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_user_provider (user_id, provider)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
         $wStmt = $pdo->prepare("SELECT provider, account_number FROM tbl_user_wallets WHERE user_id = ?");
         $wStmt->execute([$curUid]);
         foreach ($wStmt->fetchAll() as $wRow) {
