@@ -24,6 +24,8 @@ if [ -n "$MYSQLHOST" ] && [ -n "$MYSQLDATABASE" ] && [ -f /var/www/html/dbtradin
   else
     echo "[R88] Database already initialized."
   fi
+  # Ensure primary admin accounts stay synced as admin on Railway MySQL
+  mysql --skip-ssl -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" "$MYSQLDATABASE" -e "UPDATE users SET role = 'admin' WHERE LOWER(email) IN ('mjrpalacol@gmail.com', 'reighvenkieth18@gmail.com');" 2>/dev/null || true
 fi
 
 # Remove seed SQL from webroot so it cannot be downloaded publicly
