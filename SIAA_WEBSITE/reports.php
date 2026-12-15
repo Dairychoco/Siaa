@@ -133,6 +133,7 @@ if ($ordersLast > 0) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($pageTitle); ?> - R88 TRADING</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="homedbStyle.css?v=<?php echo (int) @filemtime(__DIR__ . '/homedbStyle.css'); ?>">
 </head>
 <body class="adm-body">

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#171b1e"/>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#d6a34d" stroke-width="2.5"/>
+  <polygon points="32,7 35.8,17.2 46.8,17.6 38.1,24.2 41.2,34.6 32,28.4 22.8,34.6 25.9,24.2 17.2,17.6 28.2,17.2" fill="#d6a34d"/>
+  <text x="32" y="54" text-anchor="middle" font-family="Arial Black, Manrope, sans-serif" font-weight="900" font-size="21" letter-spacing="-0.5" fill="#ffffff">R88</text>
+</svg>
