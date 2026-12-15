@@ -9,17 +9,17 @@ sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/g" /etc/apache2/sites-avai
 if [ -n "$MYSQLHOST" ] && [ -n "$MYSQLDATABASE" ] && [ -f /var/www/html/dbtrading_seed.sql ]; then
   echo "[R88] Checking MySQL database ${MYSQLDATABASE} at ${MYSQLHOST}:${MYSQLPORT:-3306}..."
   for i in 1 2 3 4 5 6; do
-    if mysqladmin ping -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" --silent 2>/dev/null; then
+    if mysqladmin ping --skip-ssl -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" --silent 2>/dev/null; then
       break
     fi
     echo "[R88] Waiting for MySQL ($i/6)..."
     sleep 2
   done
 
-  HAS_USERS=$(mysql -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${MYSQLDATABASE}' AND table_name='users';" 2>/dev/null || echo "0")
+  HAS_USERS=$(mysql --skip-ssl -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${MYSQLDATABASE}' AND table_name='users';" 2>/dev/null || echo "0")
   if [ "$HAS_USERS" = "0" ]; then
     echo "[R88] First boot detected — importing dbtrading_seed.sql..."
-    mysql -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" "$MYSQLDATABASE" < /var/www/html/dbtrading_seed.sql
+    mysql --skip-ssl -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" "$MYSQLDATABASE" < /var/www/html/dbtrading_seed.sql || echo "[R88] Warning: seed import returned non-zero"
     echo "[R88] Database seed complete!"
   else
     echo "[R88] Database already initialized."
