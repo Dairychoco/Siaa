@@ -184,7 +184,7 @@ CREATE TABLE `tbl_notification_dispatch` (
   `sent_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_disp_order` (`order_id`,`sent_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -193,6 +193,7 @@ CREATE TABLE `tbl_notification_dispatch` (
 
 LOCK TABLES `tbl_notification_dispatch` WRITE;
 /*!40000 ALTER TABLE `tbl_notification_dispatch` DISABLE KEYS */;
+INSERT INTO `tbl_notification_dispatch` VALUES (1,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 405770','Hi mjrpalacol, your R88 Trading verification code is 405770. It expires in 10 minutes. Requested at Dec 15, 2026 · 12:46 PM PHT.',NULL,'local_logged','2026-12-15 04:46:22'),(2,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 109363','Hi mjrpalacol, your R88 Trading verification code is 109363. It expires in 10 minutes. Requested at Dec 15, 2026 · 12:56 PM PHT.',NULL,'railway_sent','2026-12-15 04:56:19'),(3,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 735545','Hi mjrpalacol, your R88 Trading verification code is 735545. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:00 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:00:18'),(4,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 244861','Hi mjrpalacol, your R88 Trading verification code is 244861. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:00 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:00:32');
 /*!40000 ALTER TABLE `tbl_notification_dispatch` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -340,7 +341,7 @@ CREATE TABLE `tbl_verification_codes` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_verif_user` (`user_id`,`purpose`,`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -349,6 +350,7 @@ CREATE TABLE `tbl_verification_codes` (
 
 LOCK TABLES `tbl_verification_codes` WRITE;
 /*!40000 ALTER TABLE `tbl_verification_codes` DISABLE KEYS */;
+INSERT INTO `tbl_verification_codes` VALUES (1,4,'email','mjrpalacol@gmail.com','$2y$10$1UJgsCiESRLjKKdFxBq7S.VG9v7BmRrnSlHVN1R2VpUR.2ra8gyx.','profile_update','2026-12-15 12:56:20','2026-12-15 12:46:37','2026-12-15 04:46:20'),(2,4,'email','mjrpalacol@gmail.com','$2y$10$AbwEQihPfN5bYQHq.nqIWOpeTbUEg3ncxPC8U8/z/henpT6rv5vAu','profile_update','2026-12-15 13:06:19',NULL,'2026-12-15 04:56:19'),(3,4,'email','mjrpalacol@gmail.com','$2y$10$LomE1eO0GObGWWluMrtAm.PRTRm5Am5tRk9OIiUtO70BrjjlgGKKm','profile_update','2026-12-15 13:10:16','2026-12-15 13:00:27','2026-12-15 05:00:16'),(4,4,'email','mjrpalacol@gmail.com','$2y$10$IE7YhmBzWdZ.uH7CHlRqwueSLgAYK/Hjt1RuUAun622AkkOTkl2YG','profile_update','2026-12-15 13:10:30',NULL,'2026-12-15 05:00:30');
 /*!40000 ALTER TABLE `tbl_verification_codes` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -363,6 +365,7 @@ CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `username` varchar(60) DEFAULT NULL,
   `email` varchar(255) NOT NULL,
+  `email_verified_at` datetime DEFAULT NULL,
   `phone` varchar(30) DEFAULT NULL,
   `password_hash` varchar(255) NOT NULL,
   `role` enum('admin','user') NOT NULL DEFAULT 'user',
@@ -379,7 +382,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES (1,'reighvenkieth18','reighvenkieth18@gmail.com',NULL,'$2y$10$IBXNiKlWBYRAazHGovyvOuxeMRVEiJJICcK21qkPKD//tx9l.V7E2','admin','2026-10-26 15:11:22'),(2,'normaluser','normaluser@gmail.com',NULL,'$2y$10$US1EOe3pUgqBz27IseWYZOSgH1O64rmwPTfvfDOl0KIRblh3BZLIK','user','2026-10-26 15:19:24'),(4,'mjrpalacol','mjrpalacol@gmail.com',NULL,'$2y$10$8YeXx.IGpE5yayJMNcTD0eeHrvS11Q9ux/qxG3nQc8oP5HlerVSTO','admin','2026-12-13 10:18:54'),(5,'haha','haha@gmail.com',NULL,'$2y$10$YgM9ijZSXcDHMW7B8WbQlOOPVM/EI8ZXU6q.kxDvkVxJOo0eagGBm','user','2026-12-14 13:57:11');
+INSERT INTO `users` VALUES (1,'reighvenkieth18','reighvenkieth18@gmail.com',NULL,NULL,'$2y$10$IBXNiKlWBYRAazHGovyvOuxeMRVEiJJICcK21qkPKD//tx9l.V7E2','admin','2026-10-26 15:11:22'),(2,'normaluser','normaluser@gmail.com',NULL,NULL,'$2y$10$US1EOe3pUgqBz27IseWYZOSgH1O64rmwPTfvfDOl0KIRblh3BZLIK','user','2026-10-26 15:19:24'),(4,'mjrpalacol','mjrpalacol@gmail.com',NULL,NULL,'$2y$10$8YeXx.IGpE5yayJMNcTD0eeHrvS11Q9ux/qxG3nQc8oP5HlerVSTO','admin','2026-12-13 10:18:54'),(5,'haha','haha@gmail.com',NULL,NULL,'$2y$10$YgM9ijZSXcDHMW7B8WbQlOOPVM/EI8ZXU6q.kxDvkVxJOo0eagGBm','user','2026-12-14 13:57:11');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -396,4 +399,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-15 12:42:56
+-- Dump completed on 2026-12-15 13:04:53
