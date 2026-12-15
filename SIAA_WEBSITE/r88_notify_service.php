@@ -55,7 +55,7 @@ function r88SendVerificationCode(PDO $pdo, int $userId, string $channel, string 
     $code    = (string)random_int(100000, 999999);
     $hash    = password_hash($code, PASSWORD_DEFAULT);
     $expStr  = date('Y-m-d H:i:s', time() + 600); // 10 minutes
-    $nowFmt  = date('M j, Y · g:i A') . ' PHT';
+    $nowFmt  = date('M j, Y') . ' | ' . date('g:i A') . ' PHT';
 
     $pdo->prepare(
         "INSERT INTO tbl_verification_codes (user_id, channel, destination, code_hash, purpose, expires_at)
@@ -193,14 +193,17 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
     }
 
     $trackUrl  = r88OrderTrackUrl((string)$ord['orderID'], $token);
-    $nowFmt    = date('M j, Y · g:i A') . ' PHT';
+    $nowFmt    = date('M j, Y') . ' | ' . date('g:i A') . ' PHT';
 
     if ($channel === 'sms') {
         $smsHead = $eventType === 'status_updated'
-            ? "R88 Trading: Order {$ord['orderID']} is now {$statusLbl}."
-            : "R88 Trading: Order {$ord['orderID']} confirmed ({$statusLbl}).";
+            ? "R88 Trading | Order {$ord['orderID']} ({$statusLbl})"
+            : "R88 Trading | Order Confirmed: {$ord['orderID']}";
         $subject = $smsHead;
-        $body    = "{$smsHead} Items: {$summary} | Total: {$totalStr} ({$payMethod}) | {$nowFmt} | Track: {$trackUrl}";
+        $body    = "{$smsHead}\nItems: " . implode(', ', $cleanItemNames)
+                 . "\nTotal: {$totalStr} ({$payMethod})"
+                 . ($address !== '' ? "\nAddress: {$address}" : '')
+                 . "\nTime: {$nowFmt}\nTrack: {$trackUrl}";
     } elseif ($eventType === 'status_updated') {
         $subject = "[R88 Trading] Order {$ord['orderID']} — Status: {$statusLbl}";
         $body    = "Hi {$ord['orderName']},\n\nYour R88 Trading order {$ord['orderID']} is now {$statusLbl}.\n"

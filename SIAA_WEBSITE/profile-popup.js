@@ -16,26 +16,52 @@
     const closeBtn = document.getElementById('closeProfileModal');
     const tabs = modal ? modal.querySelectorAll('[data-pm-tab]') : [];
     const panels = modal ? modal.querySelectorAll('[data-pm-panel]') : [];
-    const pwForm = document.getElementById('pmPasswordForm');
-    const pwFeedback = document.getElementById('pmPwFeedback');
-    const pwSubmit = document.getElementById('pmPwSubmit');
-
-    const detailsForm = document.getElementById('pmDetailsForm');
-    const detailsFeedback = document.getElementById('pmDetailsFeedback');
-    const detailsSubmit = document.getElementById('pmDetailsSubmit');
+    const settingsForm = document.getElementById('pmSettingsForm');
+    const settingsFeedback = document.getElementById('pmSettingsFeedback');
+    const settingsSubmit = document.getElementById('pmSettingsSubmit');
     const sendCodeBtn = document.getElementById('pmSendCodeBtn');
+    const resendHintEl = document.getElementById('pmResendHint');
+    const verifyCodeWrap = document.getElementById('pmVerifyCodeWrap');
+    const verifyCodeInput = document.getElementById('pmVerifyCode');
     const editEmailEl = document.getElementById('pmEditEmail');
     const emailVerifiedTag = document.getElementById('pmEmailVerifiedTag');
     const profileHeadingEl = document.getElementById('profileModalEmail');
+    let resendInterval = null;
 
-    if (sendCodeBtn && detailsForm && detailsFeedback) {
+    function startResendCountdown(seconds) {
+      if (!sendCodeBtn) return;
+      clearInterval(resendInterval);
+      let left = Math.max(1, Number(seconds || 130));
+      sendCodeBtn.disabled = true;
+      sendCodeBtn.textContent = 'Resend (' + left + 's)';
+      if (resendHintEl) {
+        resendHintEl.textContent = 'You can resend code after ' + left + ' seconds.';
+        resendHintEl.hidden = false;
+      }
+      resendInterval = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(resendInterval);
+          sendCodeBtn.disabled = false;
+          sendCodeBtn.textContent = 'Resend Code';
+          if (resendHintEl) resendHintEl.hidden = true;
+        } else {
+          sendCodeBtn.textContent = 'Resend (' + left + 's)';
+          if (resendHintEl) {
+            resendHintEl.textContent = 'You can resend code after ' + left + ' seconds.';
+          }
+        }
+      }, 1000);
+    }
+
+    if (sendCodeBtn && settingsForm && settingsFeedback) {
       sendCodeBtn.addEventListener('click', async () => {
-        detailsFeedback.hidden = true;
+        settingsFeedback.hidden = true;
         sendCodeBtn.disabled = true;
         sendCodeBtn.textContent = 'Sending...';
         try {
           const fd = new FormData();
-          const csrfInput = detailsForm.querySelector('input[name="csrf"]');
+          const csrfInput = settingsForm.querySelector('input[name="csrf"]');
           const editUserEl = document.getElementById('pmEditUsername');
           fd.append('csrf', csrfInput ? csrfInput.value : '');
           fd.append('action', 'send_verify_code');
@@ -47,51 +73,67 @@
             body: fd,
           });
           const data = await res.json();
-          detailsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
-          detailsFeedback.textContent = data.msg || (data.ok ? 'Email verification code sent.' : 'Unable to send code.');
-          detailsFeedback.hidden = false;
+          settingsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
+          settingsFeedback.textContent = data.msg || (data.ok ? 'Email verification code sent.' : 'Unable to send code.');
+          settingsFeedback.hidden = false;
+
+          if (data.ok) {
+            if (verifyCodeWrap) verifyCodeWrap.hidden = false;
+            if (verifyCodeInput) verifyCodeInput.focus();
+            startResendCountdown(data.retryAfter || 130);
+          } else if (data.retryAfter) {
+            if (verifyCodeWrap) verifyCodeWrap.hidden = false;
+            startResendCountdown(data.retryAfter);
+          } else {
+            sendCodeBtn.disabled = false;
+            sendCodeBtn.textContent = 'Send Email Code';
+          }
         } catch (err) {
-          detailsFeedback.className = 'pm-alert err';
-          detailsFeedback.textContent = 'Connection error. Please try again.';
-          detailsFeedback.hidden = false;
+          settingsFeedback.className = 'pm-alert err';
+          settingsFeedback.textContent = 'Connection error. Please try again.';
+          settingsFeedback.hidden = false;
+          sendCodeBtn.disabled = false;
+          sendCodeBtn.textContent = 'Send Email Code';
         }
-        sendCodeBtn.disabled = false;
-        sendCodeBtn.textContent = 'Send Email Code';
       });
     }
 
-    if (detailsForm && detailsFeedback && detailsSubmit) {
-      detailsForm.addEventListener('submit', async (e) => {
+    if (settingsForm && settingsFeedback && settingsSubmit) {
+      settingsForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        detailsFeedback.hidden = true;
-        detailsSubmit.disabled = true;
-        detailsSubmit.textContent = 'Verifying...';
+        settingsFeedback.hidden = true;
+        settingsSubmit.disabled = true;
+        settingsSubmit.textContent = 'Saving...';
         try {
           const res = await fetch('r88_profile.php', {
             method: 'POST',
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: new FormData(detailsForm),
+            body: new FormData(settingsForm),
           });
           const data = await res.json();
-          detailsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
-          detailsFeedback.textContent = data.msg || (data.ok ? 'Email confirmed and details saved.' : 'Unable to save details.');
-          detailsFeedback.hidden = false;
+          settingsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
+          settingsFeedback.textContent = data.msg || (data.ok ? 'Account settings saved.' : 'Unable to save changes.');
+          settingsFeedback.hidden = false;
           if (data.ok) {
             if (profileHeadingEl && data.username) profileHeadingEl.textContent = data.username;
             if (emailVerifiedTag) {
               emailVerifiedTag.classList.add('is-verified');
               emailVerifiedTag.innerHTML = 'Email Verified &#10003;';
             }
-            const codeInp = document.getElementById('pmVerifyCode');
-            if (codeInp) codeInp.value = '';
+            if (verifyCodeInput) verifyCodeInput.value = '';
+            if (verifyCodeWrap) verifyCodeWrap.hidden = true;
+            ['pmCurPw', 'pmNewPw', 'pmConPw'].forEach((id) => {
+              const el = document.getElementById(id);
+              if (el) el.value = '';
+            });
           }
         } catch (err) {
-          detailsFeedback.className = 'pm-alert err';
-          detailsFeedback.textContent = 'Connection error. Please try again.';
-          detailsFeedback.hidden = false;
+          settingsFeedback.className = 'pm-alert err';
+          settingsFeedback.textContent = 'Connection error. Please try again.';
+          settingsFeedback.hidden = false;
         }
-        detailsSubmit.disabled = false;
-        detailsSubmit.textContent = 'Confirm Email & Save Details';
+        settingsSubmit.disabled = false;
+        settingsSubmit.textContent = 'Save Account Changes';
       });
     }
 

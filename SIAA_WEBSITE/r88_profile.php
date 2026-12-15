@@ -45,13 +45,13 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         exit;
     }
     try {
-        // Anti-spam: 60s cooldown + max 5 codes per hour per user
+        // Anti-spam: 130s cooldown + max 5 codes per hour per user
         $lastSent = $pdo->prepare("SELECT UNIX_TIMESTAMP(created_at) FROM tbl_verification_codes WHERE user_id = ? ORDER BY id DESC LIMIT 1");
         $lastSent->execute([$userId]);
         $lastTs = (int)($lastSent->fetchColumn() ?: 0);
-        if ($lastTs > 0 && (time() - $lastTs) < 60) {
-            $wait = 60 - (time() - $lastTs);
-            echo json_encode(['ok' => false, 'msg' => "Please wait {$wait} seconds before requesting another verification code."]);
+        if ($lastTs > 0 && (time() - $lastTs) < 130) {
+            $wait = 130 - (time() - $lastTs);
+            echo json_encode(['ok' => false, 'retryAfter' => $wait, 'msg' => "Please wait {$wait} seconds before resending a verification code."]);
             exit;
         }
         $hrCnt = $pdo->prepare("SELECT COUNT(*) FROM tbl_verification_codes WHERE user_id = ? AND created_at >= (NOW() - INTERVAL 1 HOUR)");
@@ -63,23 +63,32 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
 
         $sent = r88SendVerificationCode($pdo, $userId, 'email', $targetEmail, $targetUser, 'profile_update');
         if (!empty($sent['delivered'])) {
-            $msg = "A 6-digit email verification code was sent to {$targetEmail}. Check your inbox or spam folder.";
+            $msg = "Verification code sent to {$targetEmail}. Check your inbox or spam folder.";
         } else {
             $msg = "Verification code ready for {$targetEmail}: {$sent['demoCode']} (valid for 10 minutes).";
         }
-        echo json_encode(['ok' => true, 'delivered' => !empty($sent['delivered']), 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
+        echo json_encode(['ok' => true, 'delivered' => !empty($sent['delivered']), 'retryAfter' => 130, 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
     } catch (PDOException $e) {
         echo json_encode(['ok' => false, 'msg' => 'Unable to send email verification code right now.']);
     }
     exit;
 }
 
-if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_personal_details') {
+if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), ['save_account_settings', 'update_personal_details'], true)) {
     header('Content-Type: application/json; charset=utf-8');
     $newUsername = trim((string)($_POST['username'] ?? ''));
     $newEmail    = trim((string)($_POST['email'] ?? ''));
     $newPhone    = trim((string)($_POST['phone'] ?? ''));
     $otpCode     = trim((string)($_POST['verification_code'] ?? ''));
+    $currentPw   = (string)($_POST['current_password'] ?? '');
+    $newPw       = (string)($_POST['new_password'] ?? '');
+    $confirmPw   = (string)($_POST['confirm_password'] ?? '');
+    $wantsPw     = ($currentPw !== '' || $newPw !== '' || $confirmPw !== '');
+    $detailsChanged = (
+        strcasecmp($newUsername, $profileUsername) !== 0 ||
+        strcasecmp($newEmail, $profileEmail) !== 0 ||
+        $newPhone !== $profilePhone
+    );
 
     if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
         echo json_encode(['ok' => false, 'msg' => 'Session expired. Please refresh and try again.']);
@@ -100,9 +109,37 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
             exit;
         }
     }
-    if (!r88VerifyCode($pdo, $userId, $otpCode, 'profile_update')) {
-        echo json_encode(['ok' => false, 'msg' => 'Invalid or expired 6-digit verification code. Click "Send Code" first.']);
+
+    // Require email verification code when updating personal details or verifying email
+    $needsOtp = ($detailsChanged || $otpCode !== '' || !$wantsPw);
+    if ($needsOtp && !r88VerifyCode($pdo, $userId, $otpCode, 'profile_update')) {
+        echo json_encode(['ok' => false, 'msg' => 'Please click "Send Email Code" and enter the valid 6-digit code to save changes.']);
         exit;
+    }
+
+    // Validate password change if any password field was provided
+    if ($wantsPw) {
+        if ($newPw !== $confirmPw) {
+            echo json_encode(['ok' => false, 'msg' => 'New password and confirmation do not match.']);
+            exit;
+        }
+        if (
+            strlen($newPw) < 8
+            || !preg_match('/[A-Z]/', $newPw)
+            || !preg_match('/[a-z]/', $newPw)
+            || !preg_match('/[0-9]/', $newPw)
+            || !preg_match('/[^A-Za-z0-9]/', $newPw)
+        ) {
+            echo json_encode(['ok' => false, 'msg' => 'New password must be 8+ characters with uppercase, lowercase, a number, and a special character.']);
+            exit;
+        }
+        $pStmt = $pdo->prepare("SELECT password_hash FROM users WHERE id = ?");
+        $pStmt->execute([$userId]);
+        $hash = (string)($pStmt->fetchColumn() ?: '');
+        if ($hash === '' || !password_verify($currentPw, $hash)) {
+            echo json_encode(['ok' => false, 'msg' => 'Current password is incorrect.']);
+            exit;
+        }
     }
 
     try {
@@ -119,23 +156,33 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
             exit;
         }
 
-        $pdo->prepare("UPDATE users SET username = ?, email = ?, email_verified_at = NOW(), phone = ? WHERE id = ?")
-            ->execute([$newUsername, $newEmail, $newPhone !== '' ? $newPhone : null, $userId]);
+        if ($wantsPw) {
+            $pdo->prepare("UPDATE users SET username = ?, email = ?, email_verified_at = COALESCE(email_verified_at, NOW()), phone = ?, password_hash = ? WHERE id = ?")
+                ->execute([$newUsername, $newEmail, $newPhone !== '' ? $newPhone : null, password_hash($newPw, PASSWORD_DEFAULT), $userId]);
+        } else {
+            $pdo->prepare("UPDATE users SET username = ?, email = ?, email_verified_at = NOW(), phone = ? WHERE id = ?")
+                ->execute([$newUsername, $newEmail, $newPhone !== '' ? $newPhone : null, $userId]);
+        }
 
         $_SESSION['email']    = $newEmail;
         $_SESSION['username'] = $newUsername;
 
+        $okMsg = $wantsPw
+            ? 'Account settings and password updated successfully.'
+            : 'Email confirmed and personal information saved.';
+
         echo json_encode([
             'ok'       => true,
-            'msg'      => 'Email confirmed and personal details saved.',
+            'msg'      => $okMsg,
             'username' => $newUsername,
             'email'    => $newEmail,
             'phone'    => $newPhone,
             'verified' => true,
+            'pwUpdated'=> $wantsPw,
             'initial'  => strtoupper(substr($newUsername, 0, 1) ?: 'U'),
         ]);
     } catch (PDOException $e) {
-        echo json_encode(['ok' => false, 'msg' => 'Unable to save personal details right now.']);
+        echo json_encode(['ok' => false, 'msg' => 'Unable to save account settings right now.']);
     }
     exit;
 }

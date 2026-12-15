@@ -1102,17 +1102,83 @@
 .pm-verify-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  align-items: stretch;
 }
 
-.pm-verify-row select {
+.pm-verify-row input {
   flex: 1;
-  padding: 9px 10px;
-  border: 1px solid #d9d6ce;
-  border-radius: 3px;
-  background: #fcfcfa;
-  color: #171b1e;
-  font: 600 12px "DM Sans", sans-serif;
+  min-width: 0;
+}
+
+.pm-send-code-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 0 13px !important;
+  min-height: 38px !important;
+  font-size: 11px !important;
+}
+
+.pm-send-code-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pm-field-hint[hidden],
+.pm-code-reveal[hidden] {
+  display: none;
+}
+
+.pm-field-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8a621c;
+}
+
+.pm-code-reveal {
+  padding: 10px 12px;
+  background: #fbf8f1;
+  border: 1px solid #e7cf9d;
+  border-radius: 4px;
+}
+
+.pm-settings-group {
+  padding: 14px;
+  margin-bottom: 12px;
+  background: #faf9f6;
+  border: 1px solid #eceae4;
+  border-radius: 4px;
+}
+
+.pm-opt {
+  font-weight: 400;
+  color: #687178;
+}
+
+.pm-opt-badge {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #efede7;
+  color: #687178;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pm-field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .pm-verify-row {
+    flex-direction: column;
+  }
+
+  .pm-field-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Customer Order Star Rating UI */

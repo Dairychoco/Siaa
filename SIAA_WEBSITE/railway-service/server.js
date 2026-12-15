@@ -282,6 +282,8 @@ app.post('/api/notify', requireSecret, async (req, res) => {
                 <td align="right" style="padding:3px 0;font-size:15px;font-weight:800;color:#171b1e;">${esc(total || 'Quote on review')}</td>
               </tr>
               ${address ? `<tr><td style="padding:3px 0;color:#687178;vertical-align:top;">Delivery Address</td><td align="right" style="padding:3px 0;color:#171b1e;">${esc(address)}</td></tr>` : ''}
+              ${req.body && req.body.phone ? `<tr><td style="padding:3px 0;color:#687178;">Contact Number</td><td align="right" style="padding:3px 0;color:#171b1e;">${esc(req.body.phone)}</td></tr>` : ''}
+              ${req.body && req.body.remarks ? `<tr><td style="padding:3px 0;color:#687178;vertical-align:top;">Order Notes</td><td align="right" style="padding:3px 0;color:#555e65;">${esc(req.body.remarks)}</td></tr>` : ''}
               <tr>
                 <td style="padding:3px 0;color:#687178;">Timestamp</td>
                 <td align="right" style="padding:3px 0;color:#555e65;">${esc(timestamp || '')}</td>

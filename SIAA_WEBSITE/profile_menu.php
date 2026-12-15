@@ -328,71 +328,76 @@ $ttStatuses = [
       </div>
     </div>
 
-    <!-- SETTINGS PANEL (opened via Settings button at bottom of Overview) -->
+    <!-- SETTINGS PANEL (Unified Personal Information & Password Form) -->
     <div class="pm-panel" data-pm-panel="settings" hidden>
       <div class="pm-settings-topbar">
         <button type="button" class="pm-back-btn" data-pm-back-overview="1">&larr; Back to Overview</button>
         <span class="pm-settings-title">Account Settings</span>
       </div>
 
-      <!-- Personal Details (Editable with Email Verification) -->
-      <div class="pm-section pm-details-card">
-        <div class="pm-section-head">
-          <h3>Personal Details</h3>
-          <span class="pm-verify-tag<?= $pmEmailVerified ? ' is-verified' : '' ?>" id="pmEmailVerifiedTag">
-            <?= $pmEmailVerified ? 'Email Verified &#10003;' : 'Email Verification Required' ?>
-          </span>
-        </div>
-        <div class="pm-alert" id="pmDetailsFeedback" role="status" hidden></div>
-        <form id="pmDetailsForm" method="post" action="r88_profile.php">
-          <input type="hidden" name="csrf" value="<?= $pmEsc($pmCsrf) ?>">
-          <input type="hidden" name="action" value="update_personal_details">
+      <div class="pm-alert" id="pmSettingsFeedback" role="status" hidden></div>
+
+      <form id="pmSettingsForm" method="post" action="r88_profile.php">
+        <input type="hidden" name="csrf" value="<?= $pmEsc($pmCsrf) ?>">
+        <input type="hidden" name="action" value="save_account_settings">
+
+        <div class="pm-settings-group">
+          <div class="pm-section-head">
+            <h3>Personal Information</h3>
+            <span class="pm-verify-tag<?= $pmEmailVerified ? ' is-verified' : '' ?>" id="pmEmailVerifiedTag">
+              <?= $pmEmailVerified ? 'Email Verified &#10003;' : 'Verification Required' ?>
+            </span>
+          </div>
+
           <div class="pm-field">
             <label for="pmEditUsername">Username</label>
             <input type="text" id="pmEditUsername" name="username" value="<?= $pmEsc($pmDisplayName) ?>" minlength="3" maxlength="30" required>
           </div>
+
           <div class="pm-field">
             <label for="pmEditEmail">Email Address</label>
-            <div class="pm-verify-row" style="margin-bottom:0;">
+            <div class="pm-verify-row">
               <input type="email" id="pmEditEmail" name="email" value="<?= $pmEsc($pmEmail) ?>" maxlength="255" required>
-              <button type="button" class="pm-btn alt" id="pmSendCodeBtn" style="white-space:nowrap;">Send Email Code</button>
+              <button type="button" class="pm-btn alt pm-send-code-btn" id="pmSendCodeBtn">Send Email Code</button>
             </div>
+            <small class="pm-field-hint" id="pmResendHint" hidden></small>
           </div>
-          <div class="pm-field">
-            <label for="pmEditPhone">Mobile Number <span style="font-weight:400;color:#687178;">(optional — for SMS order alerts)</span></label>
+
+          <div class="pm-field pm-code-reveal" id="pmVerifyCodeWrap" hidden>
+            <label for="pmVerifyCode">6-Digit Email Verification Code</label>
+            <input type="text" id="pmVerifyCode" name="verification_code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code sent to your email">
+          </div>
+
+          <div class="pm-field" style="margin-bottom:0;">
+            <label for="pmEditPhone">Mobile Number <span class="pm-opt">(optional — for SMS order alerts)</span></label>
             <input type="tel" id="pmEditPhone" name="phone" value="<?= $pmEsc($pmPhone) ?>" placeholder="0917-123-4567" maxlength="30">
           </div>
-          <div class="pm-field">
-            <label for="pmVerifyCode">6-Digit Email Verification Code</label>
-            <input type="text" id="pmVerifyCode" name="verification_code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code sent to your email" required>
-          </div>
-          <button type="submit" class="pm-btn primary full" id="pmDetailsSubmit">Confirm Email &amp; Save Details</button>
-        </form>
-      </div>
-
-      <div class="pm-section">
-        <div class="pm-section-head">
-          <h3>Change Password</h3>
         </div>
-        <div class="pm-alert" id="pmPwFeedback" role="status" hidden></div>
-        <form id="pmPasswordForm" method="post" action="r88_profile.php">
-          <input type="hidden" name="csrf" value="<?= $pmEsc($pmCsrf) ?>">
-          <input type="hidden" name="action" value="change_password">
+
+        <div class="pm-settings-group">
+          <div class="pm-section-head">
+            <h3>Change Password</h3>
+            <span class="pm-opt-badge">Optional</span>
+          </div>
+
           <div class="pm-field">
             <label for="pmCurPw">Current Password</label>
-            <input type="password" id="pmCurPw" name="current_password" autocomplete="current-password" required>
+            <input type="password" id="pmCurPw" name="current_password" autocomplete="current-password" placeholder="Required only when changing password">
           </div>
-          <div class="pm-field">
-            <label for="pmNewPw">New Password</label>
-            <input type="password" id="pmNewPw" name="new_password" autocomplete="new-password" placeholder="8+ chars, upper, lower, number &amp; symbol" required>
+          <div class="pm-field-grid">
+            <div class="pm-field" style="margin-bottom:0;">
+              <label for="pmNewPw">New Password</label>
+              <input type="password" id="pmNewPw" name="new_password" autocomplete="new-password" placeholder="8+ chars, A-z, 0-9, symbol">
+            </div>
+            <div class="pm-field" style="margin-bottom:0;">
+              <label for="pmConPw">Confirm Password</label>
+              <input type="password" id="pmConPw" name="confirm_password" autocomplete="new-password" placeholder="Re-enter new password">
+            </div>
           </div>
-          <div class="pm-field">
-            <label for="pmConPw">Confirm New Password</label>
-            <input type="password" id="pmConPw" name="confirm_password" autocomplete="new-password" required>
-          </div>
-          <button type="submit" class="pm-btn primary full" id="pmPwSubmit">Update Password</button>
-        </form>
-      </div>
+        </div>
+
+        <button type="submit" class="pm-btn primary full" id="pmSettingsSubmit">Save Account Changes</button>
+      </form>
 
       <div class="pm-settings-links">
         <button type="button" class="pm-btn alt" data-pm-open-help="privacy">Privacy Policy</button>
