@@ -4,7 +4,8 @@ $activePage = "inventory";
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once "db.php"; // provides $pdo (PDO instance, or null if the connection failed)
+require_once "auth.php";
+requireAdminGuard($pdo);
 
 // Derive the status label from quantity
 function stockStatus(int $qty): string {

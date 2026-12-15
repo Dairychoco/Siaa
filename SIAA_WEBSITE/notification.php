@@ -6,7 +6,8 @@ $activePage = "notifications";
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once "db.php";
+require_once "auth.php";
+requireAdminGuard($pdo);
 
 const NOTIF_ORDER_DAYS  = 14;
 const NOTIF_ORDER_LIMIT = 20;

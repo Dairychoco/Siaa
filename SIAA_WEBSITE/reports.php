@@ -4,7 +4,8 @@ $activePage = "reports";
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once "db.php"; // provides $pdo (PDO instance, or null if the connection failed)
+require_once "auth.php";
+requireAdminGuard($pdo);
 
 function h(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');

@@ -6,7 +6,8 @@ $activePage = "orders";
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once "db.php";
+require_once "auth.php";
+requireAdminGuard($pdo);
 require_once __DIR__ . "/r88_notify_service.php";
 
 if (empty($_SESSION['csrf'])) {
