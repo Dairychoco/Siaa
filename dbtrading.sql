@@ -95,7 +95,7 @@ CREATE TABLE `tbl_contact_messages` (
   KEY `idx_ip_created` (`ip_address`,`created_at`),
   KEY `idx_contact_created` (`contact_value`,`created_at`),
   KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -104,7 +104,7 @@ CREATE TABLE `tbl_contact_messages` (
 
 LOCK TABLES `tbl_contact_messages` WRITE;
 /*!40000 ALTER TABLE `tbl_contact_messages` DISABLE KEYS */;
-INSERT INTO `tbl_contact_messages` VALUES (1,5,'sms','Hatdog cheese dog','09683214027','General Inquiry','I want to know about the roofing service?','Received','::1','2026-12-14 14:30:13','2026-12-15 06:00:52'),(2,5,'sms','Hatdog cheese dog','09683214027','Product Quotation','jhgdkasgdjkasdwadasfewfdsafasfsafsafsafasdfasdfasfdafaffw','Received','::1','2026-12-14 15:57:38','2026-12-15 06:00:52'),(3,4,'email','Melchor Jr Palacol','mjrpalacol@gmail.com','Delivery & Stock Availability','i want to order','Received','::1','2026-12-15 05:58:24','2026-12-15 06:00:52');
+INSERT INTO `tbl_contact_messages` VALUES (1,5,'sms','Hatdog cheese dog','09683214027','General Inquiry','I want to know about the roofing service?','Received','::1','2026-12-14 14:30:13','2026-12-15 06:00:52'),(2,5,'sms','Hatdog cheese dog','09683214027','Product Quotation','jhgdkasgdjkasdwadasfewfdsafasfsafsafsafasdfasdfasfdafaffw','Received','::1','2026-12-14 15:57:38','2026-12-15 06:00:52'),(3,4,'email','Melchor Jr Palacol','mjrpalacol@gmail.com','Delivery & Stock Availability','i want to order','Received','::1','2026-12-15 05:58:24','2026-12-15 06:00:52'),(4,4,'email','Melchor Jr Palacol','mjrpalacol@gmail.com','Product Quotation','hidsadassdadsad','Received','::1','2026-12-15 06:06:35','2026-12-15 06:06:35');
 /*!40000 ALTER TABLE `tbl_contact_messages` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -186,7 +186,7 @@ CREATE TABLE `tbl_notification_dispatch` (
   `sent_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_disp_order` (`order_id`,`sent_at`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -195,7 +195,7 @@ CREATE TABLE `tbl_notification_dispatch` (
 
 LOCK TABLES `tbl_notification_dispatch` WRITE;
 /*!40000 ALTER TABLE `tbl_notification_dispatch` DISABLE KEYS */;
-INSERT INTO `tbl_notification_dispatch` VALUES (1,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 405770','Hi mjrpalacol, your R88 Trading verification code is 405770. It expires in 10 minutes. Requested at Dec 15, 2026 · 12:46 PM PHT.',NULL,'local_logged','2026-12-15 04:46:22'),(2,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 109363','Hi mjrpalacol, your R88 Trading verification code is 109363. It expires in 10 minutes. Requested at Dec 15, 2026 · 12:56 PM PHT.',NULL,'railway_sent','2026-12-15 04:56:19'),(3,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 735545','Hi mjrpalacol, your R88 Trading verification code is 735545. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:00 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:00:18'),(4,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 244861','Hi mjrpalacol, your R88 Trading verification code is 244861. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:00 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:00:32'),(5,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 690242','Hi mjrpalacol, your R88 Trading verification code is 690242. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:06 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:06:25'),(6,15,'email','mjrpalacol@gmail.com','[R88 Trading] Order Confirmation — ORD-0015','Hi Melchor Jr Palacol,\n\nThank you for ordering from R88 Trading!\nOrder ID: ORD-0015 (To Confirm)\nItems: 1x H-Profile 19ft\nTotal: PHP 700.00 (Cash on Delivery)\nDelivery Address: 40 P. Oliveros St. Brgy, Dela Paz, Antipolo City\nPlaced: Dec 15, 2026 | 1:42 PM PHT\nTrack live: http://localhost/SIAA_WEBSITE/r88_track.php?order=ORD-0015&token=d773478d4f106129','http://localhost/SIAA_WEBSITE/r88_track.php?order=ORD-0015&token=d773478d4f106129','railway_sent','2026-12-15 05:42:47');
+INSERT INTO `tbl_notification_dispatch` VALUES (1,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 405770','Hi mjrpalacol, your R88 Trading verification code is 405770. It expires in 10 minutes. Requested at Dec 15, 2026 · 12:46 PM PHT.',NULL,'local_logged','2026-12-15 04:46:22'),(2,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 109363','Hi mjrpalacol, your R88 Trading verification code is 109363. It expires in 10 minutes. Requested at Dec 15, 2026 · 12:56 PM PHT.',NULL,'railway_sent','2026-12-15 04:56:19'),(3,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 735545','Hi mjrpalacol, your R88 Trading verification code is 735545. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:00 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:00:18'),(4,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 244861','Hi mjrpalacol, your R88 Trading verification code is 244861. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:00 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:00:32'),(5,NULL,'email','mjrpalacol@gmail.com','R88 Trading Verification Code: 690242','Hi mjrpalacol, your R88 Trading verification code is 690242. It expires in 10 minutes. Requested at Dec 15, 2026 · 1:06 PM PHT.',NULL,'railway_unconfigured','2026-12-15 05:06:25'),(6,15,'email','mjrpalacol@gmail.com','[R88 Trading] Order Confirmation — ORD-0015','Hi Melchor Jr Palacol,\n\nThank you for ordering from R88 Trading!\nOrder ID: ORD-0015 (To Confirm)\nItems: 1x H-Profile 19ft\nTotal: PHP 700.00 (Cash on Delivery)\nDelivery Address: 40 P. Oliveros St. Brgy, Dela Paz, Antipolo City\nPlaced: Dec 15, 2026 | 1:42 PM PHT\nTrack live: http://localhost/SIAA_WEBSITE/r88_track.php?order=ORD-0015&token=d773478d4f106129','http://localhost/SIAA_WEBSITE/r88_track.php?order=ORD-0015&token=d773478d4f106129','railway_sent','2026-12-15 05:42:47'),(7,NULL,'email','mjrpalacol@gmail.com','[R88 Trading] Inquiry Received — INQ-0004','Hi Melchor Jr Palacol, we received your R88 Trading inquiry (INQ-0004).\nTopic: Product Quotation\nMessage: hidsadassdadsad\nStatus: Received\nReceived: Dec 15, 2026 | 2:06 PM PHT',NULL,'railway_resend','2026-12-15 06:06:35');
 /*!40000 ALTER TABLE `tbl_notification_dispatch` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -250,6 +250,7 @@ CREATE TABLE `tbl_orderinfo` (
   `date` datetime DEFAULT current_timestamp(),
   `orderStatus` varchar(40) NOT NULL DEFAULT 'Order Received',
   `paymentMethod` varchar(40) NOT NULL DEFAULT 'Cash on Delivery',
+  `paymentStatus` varchar(32) NOT NULL DEFAULT 'Pending',
   `notifyChannel` varchar(16) NOT NULL DEFAULT 'email',
   `contactPhone` varchar(30) DEFAULT NULL,
   `trackToken` varchar(32) DEFAULT NULL,
@@ -265,7 +266,7 @@ CREATE TABLE `tbl_orderinfo` (
 
 LOCK TABLES `tbl_orderinfo` WRITE;
 /*!40000 ALTER TABLE `tbl_orderinfo` DISABLE KEYS */;
-INSERT INTO `tbl_orderinfo` VALUES (1,'ORD-0001','kit','ayoko@gmail.com','gusto ko yero, salamin','2026-11-05 00:00:00','Order Received','Cash on Delivery','email',NULL,'5d3dbed8c536fc81',0.00,'2026-12-15 04:39:26'),(2,'ORD-0002','kit ulit haha','you@gmail.com','50 x BAKAL AKO (SKU 1)','2026-11-05 00:00:00','Order Received','Cash on Delivery','email',NULL,'51fac4b84eff6572',0.00,'2026-12-15 04:39:26'),(3,'ORD-0003','stipen','raul@gmail.com','10 x basag basag na salamin (SKU 2)\n500 x YERO (SKU 3)','2026-11-05 00:00:00','Order Received','Cash on Delivery','email',NULL,'55ce61110b625ab9',0.00,'2026-12-15 04:39:26'),(4,'ORD-0004','melchor','melchor@gmail.com','5 x Twin Wall Polycarbonate 6mm - 4ft x 10ft (SKU GL-TWN-4X10)\n5 x Mini Corrugated Polycarbonate 1.20mm (SKU GL-MIN-120)','2026-11-05 00:00:00','Order Received','Cash on Delivery','email',NULL,'fd50848691828e14',14250.00,'2026-12-15 04:39:26'),(5,'ORD-0005','stephen','stephen@gmail.com','1 x Bended Flashing 18\" - 0.60mm (SKU RF-BND-18-060)','2026-11-06 00:00:00','Order Received','Cash on Delivery','email',NULL,'f1ae709bad22f130',600.00,'2026-12-15 04:39:26'),(6,'ORD-0006','kit','stephen@gmail.com','49 x Bended Flashing 18\" - 0.60mm (SKU RF-BND-18-060)','2026-11-06 00:00:00','Order Received','Cash on Delivery','email',NULL,'a5c393157f57a7b0',29400.00,'2026-12-15 04:39:26'),(7,'ORD-0007','nelchor','stephen@gmail.com','50 x Aluminum Flat Bar 1 1/2\" (SKU AL-FLT-15)','2026-11-06 00:00:00','Order Received','Cash on Delivery','email',NULL,'c7bae37dfe1aa160',40000.00,'2026-12-15 04:39:26'),(8,'ORD-0008','kit','normaluser@gmail.com','2 x H-Profile 19ft (SKU GL-HPR-19)','2026-11-09 00:00:00','Order Received','Cash on Delivery','email',NULL,'29771a5b5a4a7c46',1400.00,'2026-12-15 04:39:26'),(9,'ORD-0009','haha','haha@gmail.com','1 x Rib-Type Long Span 0.50mm (SKU RF-RIB-050)\n1 x Tekscrew 12 x 35 (SKU RF-TEK-35)\n12 x P.E. Foam Insulation 5mm (SKU RF-INS-05)\n1 x P.E. Foam Insulation 10mm Single (SKU RF-INS-10S)\n11 x P.E. Foam Insulation 10mm Double (SKU RF-INS-10D)\n\nNotes: need it immediately...','2026-12-14 00:00:00','Processing','Cash on Delivery','email',NULL,'b243d3ab0cfe89b7',63282.00,'2026-12-15 04:39:26'),(10,'ORD-0010','haha','haha@gmail.com','1 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 700.00 | Contact: 09683214027 | Address: dito sa tabi tabi ng antipolooo | Remarks: pakibilisan po','2026-12-14 23:46:50','Completed','Cash on Delivery','email',NULL,'a66f1972e63e413d',700.00,'2026-12-15 04:39:26'),(11,'ORD-0011','haha','haha@gmail.com','1 x Stainless 202 - 4ft x 8ft sheet - 0.40mm (SKU ST-202-4X8-040) @ PHP 2,500.00\n\nNotes: Estimated Total: PHP 2,500.00 | Payment: GCash / E-Wallet | Contact: 09683214027 | Address: sa tabi tabi lang ng antipolo','2026-12-14 23:56:02','To Receive','GCash / E-Wallet','email',NULL,'0bb005357d0d2a98',2500.00,'2026-12-15 04:39:26'),(12,'ORD-0012','haha','haha@gmail.com','47 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 32,900.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: dasdadadadasdad','2026-12-15 00:21:05','Processing','Cash on Delivery','email',NULL,'088b6f6ce1b5471e',32900.00,'2026-12-15 04:39:26'),(13,'ORD-0013','haha','haha@gmail.com','1 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 700.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: dasdadadadas','2026-12-15 00:26:33','Processing','Cash on Delivery','email',NULL,'bd64e01d28d11cac',700.00,'2026-12-15 04:39:26'),(14,'ORD-0014','haha','haha@gmail.com','45 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 31,500.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: dasdadadadas','2026-12-15 00:40:11','Order Received','Cash on Delivery','email',NULL,'3070bb62225a7ed4',31500.00,'2026-12-15 04:39:26'),(15,'ORD-0015','Melchor Jr Palacol','mjrpalacol@gmail.com','1 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 700.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: 40 P. Oliveros St. Brgy, Dela Paz, Antipolo City','2026-12-15 13:42:46','Order Received','Cash on Delivery','email','09683214027','d773478d4f106129',700.00,'2026-12-15 05:42:46');
+INSERT INTO `tbl_orderinfo` VALUES (1,'ORD-0001','kit','ayoko@gmail.com','gusto ko yero, salamin','2026-11-05 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'5d3dbed8c536fc81',0.00,'2026-12-15 04:39:26'),(2,'ORD-0002','kit ulit haha','you@gmail.com','50 x BAKAL AKO (SKU 1)','2026-11-05 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'51fac4b84eff6572',0.00,'2026-12-15 04:39:26'),(3,'ORD-0003','stipen','raul@gmail.com','10 x basag basag na salamin (SKU 2)\n500 x YERO (SKU 3)','2026-11-05 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'55ce61110b625ab9',0.00,'2026-12-15 04:39:26'),(4,'ORD-0004','melchor','melchor@gmail.com','5 x Twin Wall Polycarbonate 6mm - 4ft x 10ft (SKU GL-TWN-4X10)\n5 x Mini Corrugated Polycarbonate 1.20mm (SKU GL-MIN-120)','2026-11-05 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'fd50848691828e14',14250.00,'2026-12-15 04:39:26'),(5,'ORD-0005','stephen','stephen@gmail.com','1 x Bended Flashing 18\" - 0.60mm (SKU RF-BND-18-060)','2026-11-06 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'f1ae709bad22f130',600.00,'2026-12-15 04:39:26'),(6,'ORD-0006','kit','stephen@gmail.com','49 x Bended Flashing 18\" - 0.60mm (SKU RF-BND-18-060)','2026-11-06 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'a5c393157f57a7b0',29400.00,'2026-12-15 04:39:26'),(7,'ORD-0007','nelchor','stephen@gmail.com','50 x Aluminum Flat Bar 1 1/2\" (SKU AL-FLT-15)','2026-11-06 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'c7bae37dfe1aa160',40000.00,'2026-12-15 04:39:26'),(8,'ORD-0008','kit','normaluser@gmail.com','2 x H-Profile 19ft (SKU GL-HPR-19)','2026-11-09 00:00:00','Order Received','Cash on Delivery','Pending','email',NULL,'29771a5b5a4a7c46',1400.00,'2026-12-15 04:39:26'),(9,'ORD-0009','haha','haha@gmail.com','1 x Rib-Type Long Span 0.50mm (SKU RF-RIB-050)\n1 x Tekscrew 12 x 35 (SKU RF-TEK-35)\n12 x P.E. Foam Insulation 5mm (SKU RF-INS-05)\n1 x P.E. Foam Insulation 10mm Single (SKU RF-INS-10S)\n11 x P.E. Foam Insulation 10mm Double (SKU RF-INS-10D)\n\nNotes: need it immediately...','2026-12-14 00:00:00','Processing','Cash on Delivery','Pending','email',NULL,'b243d3ab0cfe89b7',63282.00,'2026-12-15 04:39:26'),(10,'ORD-0010','haha','haha@gmail.com','1 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 700.00 | Contact: 09683214027 | Address: dito sa tabi tabi ng antipolooo | Remarks: pakibilisan po','2026-12-14 23:46:50','Completed','Cash on Delivery','Pending','email',NULL,'a66f1972e63e413d',700.00,'2026-12-15 04:39:26'),(11,'ORD-0011','haha','haha@gmail.com','1 x Stainless 202 - 4ft x 8ft sheet - 0.40mm (SKU ST-202-4X8-040) @ PHP 2,500.00\n\nNotes: Estimated Total: PHP 2,500.00 | Payment: GCash / E-Wallet | Contact: 09683214027 | Address: sa tabi tabi lang ng antipolo','2026-12-14 23:56:02','To Receive','GCash / E-Wallet','Pending','email',NULL,'0bb005357d0d2a98',2500.00,'2026-12-15 04:39:26'),(12,'ORD-0012','haha','haha@gmail.com','47 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 32,900.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: dasdadadadasdad','2026-12-15 00:21:05','Processing','Cash on Delivery','Pending','email',NULL,'088b6f6ce1b5471e',32900.00,'2026-12-15 04:39:26'),(13,'ORD-0013','haha','haha@gmail.com','1 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 700.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: dasdadadadas','2026-12-15 00:26:33','Processing','Cash on Delivery','Pending','email',NULL,'bd64e01d28d11cac',700.00,'2026-12-15 04:39:26'),(14,'ORD-0014','haha','haha@gmail.com','45 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 31,500.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: dasdadadadas','2026-12-15 00:40:11','Order Received','Cash on Delivery','Pending','email',NULL,'3070bb62225a7ed4',31500.00,'2026-12-15 04:39:26'),(15,'ORD-0015','Melchor Jr Palacol','mjrpalacol@gmail.com','1 x H-Profile 19ft (SKU GL-HPR-19) @ PHP 700.00\n\nNotes: Estimated Total: PHP 700.00 | Payment: Cash on Delivery | Contact: 09683214027 | Address: 40 P. Oliveros St. Brgy, Dela Paz, Antipolo City','2026-12-15 13:42:46','Order Received','Cash on Delivery','Pending','email','09683214027','d773478d4f106129',700.00,'2026-12-15 05:42:46');
 /*!40000 ALTER TABLE `tbl_orderinfo` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -322,6 +323,33 @@ CREATE TABLE `tbl_transacinfo` (
 LOCK TABLES `tbl_transacinfo` WRITE;
 /*!40000 ALTER TABLE `tbl_transacinfo` DISABLE KEYS */;
 /*!40000 ALTER TABLE `tbl_transacinfo` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `tbl_user_wallets`
+--
+
+DROP TABLE IF EXISTS `tbl_user_wallets`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `tbl_user_wallets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `provider` varchar(32) NOT NULL,
+  `account_number` varchar(30) NOT NULL,
+  `linked_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_user_provider` (`user_id`,`provider`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `tbl_user_wallets`
+--
+
+LOCK TABLES `tbl_user_wallets` WRITE;
+/*!40000 ALTER TABLE `tbl_user_wallets` DISABLE KEYS */;
+/*!40000 ALTER TABLE `tbl_user_wallets` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -384,7 +412,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES (1,'reighvenkieth18','reighvenkieth18@gmail.com',NULL,NULL,'$2y$10$IBXNiKlWBYRAazHGovyvOuxeMRVEiJJICcK21qkPKD//tx9l.V7E2','admin','2026-10-26 15:11:22'),(2,'normaluser','normaluser@gmail.com',NULL,NULL,'$2y$10$US1EOe3pUgqBz27IseWYZOSgH1O64rmwPTfvfDOl0KIRblh3BZLIK','user','2026-10-26 15:19:24'),(4,'mjrpalacol','mjrpalacol@gmail.com',NULL,NULL,'$2y$10$8YeXx.IGpE5yayJMNcTD0eeHrvS11Q9ux/qxG3nQc8oP5HlerVSTO','user','2026-12-13 10:18:54'),(5,'haha','haha@gmail.com',NULL,NULL,'$2y$10$YgM9ijZSXcDHMW7B8WbQlOOPVM/EI8ZXU6q.kxDvkVxJOo0eagGBm','user','2026-12-14 13:57:11');
+INSERT INTO `users` VALUES (1,'reighvenkieth18','reighvenkieth18@gmail.com',NULL,NULL,'$2y$10$IBXNiKlWBYRAazHGovyvOuxeMRVEiJJICcK21qkPKD//tx9l.V7E2','admin','2026-10-26 15:11:22'),(2,'normaluser','normaluser@gmail.com',NULL,NULL,'$2y$10$US1EOe3pUgqBz27IseWYZOSgH1O64rmwPTfvfDOl0KIRblh3BZLIK','user','2026-10-26 15:19:24'),(4,'mjrpalacol','mjrpalacol@gmail.com',NULL,NULL,'$2y$10$8YeXx.IGpE5yayJMNcTD0eeHrvS11Q9ux/qxG3nQc8oP5HlerVSTO','admin','2026-12-13 10:18:54'),(5,'haha','haha@gmail.com',NULL,NULL,'$2y$10$YgM9ijZSXcDHMW7B8WbQlOOPVM/EI8ZXU6q.kxDvkVxJOo0eagGBm','user','2026-12-14 13:57:11');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -401,4 +429,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-15 14:02:31
+-- Dump completed on 2026-12-15 16:46:33
