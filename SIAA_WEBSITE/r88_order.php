@@ -656,7 +656,7 @@ foreach ($orderCategories as $category => $groups) {
                         <strong>
                           <?= e($pmLabel) ?>
                           <?php if ($isWallet): ?>
-                            <span class="wallet-status-pill<?= $linkedNum !== '' ? ' is-linked' : '' ?>" data-wallet-pill="<?= e($pmLabel) ?>">
+                            <span class="wallet-status-pill<?= $linkedNum !== '' ? ' is-linked' : '' ?>" data-wallet-pill="<?= e($pmLabel) ?>" title="Authorize or change <?= e($pmLabel) ?> account">
                               <?= $linkedNum !== '' ? 'Linked ✓ ' . e(maskWalletNum($linkedNum)) : 'Link App' ?>
                             </span>
                           <?php endif; ?>
@@ -668,18 +668,7 @@ foreach ($orderCategories as $category => $groups) {
                 <?php endforeach; ?>
               </div>
 
-              <!-- TikTok Shop-Style E-Wallet App Link Panel -->
-              <div class="wallet-link-panel" id="walletLinkPanel" hidden>
-                <div class="wallet-link-head">
-                  <strong id="walletPanelTitle">Link GCash Account</strong>
-                  <span id="walletPanelSub">Redirects to the app to authorize payment</span>
-                </div>
-                <div class="wallet-link-row">
-                  <input type="tel" id="walletAccountInput" placeholder="0917-123-4567" maxlength="20" aria-label="E-Wallet mobile number">
-                  <button type="button" class="btn primary wallet-link-btn" id="walletLinkTrigger">Open App &amp; Link ↗</button>
-                </div>
-                <div class="wallet-link-feedback" id="walletLinkFeedback" hidden></div>
-              </div>
+              <div class="wallet-link-feedback" id="walletLinkFeedback" hidden style="margin-top:8px;"></div>
             </div>
 
             <div class="checkout-field">
