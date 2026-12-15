@@ -76,8 +76,9 @@ function r88SendVerificationCode(PDO $pdo, int $userId, string $channel, string 
         'purpose'     => $purpose,
     ]);
 
-    $providerStatus = $res['ok'] ? 'railway_sent' : 'local_logged';
-    if (!$res['ok'] && $channel === 'email') {
+    $railwayDelivered = !empty($res['ok']) && !empty($res['response']['delivered']);
+    $providerStatus   = $railwayDelivered ? ('railway_' . ($res['response']['provider'] ?? 'sent')) : (!empty($res['ok']) ? 'railway_unconfigured' : 'local_logged');
+    if (!$railwayDelivered && $channel === 'email') {
         $headers = "From: R88 Trading <no-reply@r88trading.local>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
         if (@mail($destination, $subject, $body, $headers)) {
             $providerStatus = 'php_mail_sent';
@@ -92,13 +93,14 @@ function r88SendVerificationCode(PDO $pdo, int $userId, string $channel, string 
     } catch (PDOException $e) {}
 
     $out = [
-        'ok'       => true,
-        'channel'  => $channel,
-        'provider' => $providerStatus,
-        'sentAt'   => $nowFmt,
+        'ok'        => true,
+        'delivered' => $railwayDelivered,
+        'channel'   => $channel,
+        'provider'  => $providerStatus,
+        'sentAt'    => $nowFmt,
     ];
-    // When Railway is not yet configured locally, expose the code so localhost testing works seamlessly
-    if (R88_RAILWAY_NOTIFY_URL === '') {
+    // Until Resend/SMTP/Semaphore credentials are added on Railway, expose the code so testing still works
+    if (!$railwayDelivered) {
         $out['demoCode'] = $code;
     }
     return $out;
@@ -159,9 +161,14 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
     $totalStr  = $total > 0 ? 'PHP ' . number_format($total, 2) : 'Quote on review';
     $payMethod = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
 
-    $itemBlock = explode("\n\nNotes:", trim((string)$ord['orderDetails']))[0];
+    $rawDet    = trim((string)$ord['orderDetails']);
+    $itemBlock = explode("\n\nNotes:", $rawDet)[0];
     $lines     = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $itemBlock))));
     $summary   = $lines ? $lines[0] . (count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '') : 'Material order';
+    $address   = '';
+    if (preg_match('/Address:\s*([^|\r\n]+)/i', $rawDet, $am)) {
+        $address = trim($am[1]);
+    }
 
     $trackUrl  = r88OrderTrackUrl((string)$ord['orderID'], $token);
     $nowFmt    = date('M j, Y · g:i A') . ' PHT';
@@ -189,8 +196,10 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
         'customer'    => (string)$ord['orderName'],
         'status'      => $statusLbl,
         'summary'     => $summary,
+        'items'       => $lines,
         'total'       => $totalStr,
         'payment'     => $payMethod,
+        'address'     => $address,
         'trackerUrl'  => $trackUrl,
         'timestamp'   => $nowFmt,
         'subject'     => $subject,

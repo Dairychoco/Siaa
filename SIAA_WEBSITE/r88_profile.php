@@ -49,13 +49,14 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
     }
     try {
         $sent = r88SendVerificationCode($pdo, $userId, $channel, $dest, $profileUsername, 'profile_update');
-        $msg  = $channel === 'sms'
-            ? "A 6-digit verification code was sent via SMS to {$dest}."
-            : "A 6-digit verification code was sent to {$dest}.";
-        if (!empty($sent['demoCode'])) {
-            $msg .= " (Local test code: {$sent['demoCode']} — connect Railway in r88_notify_config.php for live delivery)";
+        if (!empty($sent['delivered'])) {
+            $msg = $channel === 'sms'
+                ? "A 6-digit verification code was sent via SMS to {$dest}."
+                : "A 6-digit verification code was sent to {$dest}. Check your inbox or spam folder.";
+        } else {
+            $msg = "Test code: {$sent['demoCode']} — Add RESEND_API_KEY (or Gmail SMTP_*) in Railway Variables to deliver to Gmail.";
         }
-        echo json_encode(['ok' => true, 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
+        echo json_encode(['ok' => true, 'delivered' => !empty($sent['delivered']), 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
     } catch (PDOException $e) {
         echo json_encode(['ok' => false, 'msg' => 'Unable to send verification code right now.']);
     }
