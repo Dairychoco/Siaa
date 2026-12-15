@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once "db.php";
+require_once __DIR__ . "/r88_notify_service.php";
 
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -116,8 +117,10 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
             try {
                 $pdo->prepare("UPDATE tbl_orderinfo SET orderStatus = ?, statusUpdatedAt = NOW() WHERE id = ?")
                     ->execute([$status, $updId]);
+                $notifRes = r88NotifyOrderEvent($pdo, $updId, 'status_updated');
+                $via = strtoupper((string)($notifRes['channel'] ?? 'email'));
                 $ok  = true;
-                $msg = "Order status saved as '{$allowedStatuses[$status]}' — customer notified.";
+                $msg = "Order status saved as '{$allowedStatuses[$status]}' — automated {$via} notification sent.";
             } catch (PDOException $e) {
                 $msg = 'Unable to update order status right now.';
             }

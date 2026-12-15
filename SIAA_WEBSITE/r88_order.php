@@ -1,6 +1,7 @@
 <?php
 date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/r88_bootstrap.php';
+require_once __DIR__ . '/r88_notify_service.php';
 
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
@@ -19,6 +20,7 @@ $orderOld    = [
     'contactPhone'    => '',
     'deliveryAddress' => '',
     'paymentMethod'   => 'Cash on Delivery',
+    'notifyChannel'   => 'email',
     'orderNotes'      => '',
 ];
 $orderItems  = [];
@@ -30,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     $orderOld['contactPhone']    = trim($_POST['contactPhone'] ?? '');
     $orderOld['deliveryAddress'] = trim($_POST['deliveryAddress'] ?? '');
     $orderOld['paymentMethod']   = trim($_POST['paymentMethod'] ?? 'Cash on Delivery');
+    $orderOld['notifyChannel']   = (($_POST['notifyChannel'] ?? 'email') === 'sms') ? 'sms' : 'email';
     $orderOld['orderNotes']      = trim($_POST['orderNotes'] ?? '');
 
     if (!$loggedIn) {
@@ -134,10 +137,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     }
                     $details .= "\n\nNotes: " . implode(" | ", $metaLines);
 
-                    $nowStr = date('Y-m-d H:i:s');
+                    $nowStr     = date('Y-m-d H:i:s');
+                    $trackToken = bin2hex(random_bytes(8));
                     $stmt = $pdo->prepare(
-                        "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, statusUpdatedAt)
-                         VALUES (?, ?, ?, ?, ?, 'Order Received', ?, ?, ?)"
+                        "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, notifyChannel, contactPhone, trackToken, orderTotal, statusUpdatedAt)
+                         VALUES (?, ?, ?, ?, ?, 'Order Received', ?, ?, ?, ?, ?, ?)"
                     );
                     $stmt->execute([
                         bin2hex(random_bytes(4)),
@@ -146,6 +150,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                         $details,
                         $nowStr,
                         $orderOld['paymentMethod'],
+                        $orderOld['notifyChannel'],
+                        $orderOld['contactPhone'],
+                        $trackToken,
                         round($grandTotal, 2),
                         $nowStr,
                     ]);
@@ -153,6 +160,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     $orderNo = sprintf('ORD-%04d', $newId);
                     $pdo->prepare("UPDATE tbl_orderinfo SET orderID = ? WHERE id = ?")->execute([$orderNo, $newId]);
                     $pdo->commit();
+
+                    // Dispatch automated Email or SMS notification with live tracker link & real-time timestamp
+                    r88NotifyOrderEvent($pdo, $newId, 'placed');
 
                     header("Location: r88_order.php?ordered=" . urlencode($orderNo));
                     exit;
@@ -531,6 +541,26 @@ foreach ($orderCategories as $category => $groups) {
                     </span>
                   </label>
                 <?php endforeach; ?>
+              </div>
+            </div>
+
+            <div class="checkout-field">
+              <label>Order Notification Preference</label>
+              <div class="payment-options" role="radiogroup" aria-label="Order notification channel" style="grid-template-columns:1fr 1fr;">
+                <label class="payment-option">
+                  <input type="radio" name="notifyChannel" value="email" <?= $orderOld['notifyChannel'] !== 'sms' ? 'checked' : '' ?> required>
+                  <span class="payment-option-card">
+                    <strong>Email Alert</strong>
+                    <small>Order details &amp; tracker link via Email</small>
+                  </span>
+                </label>
+                <label class="payment-option">
+                  <input type="radio" name="notifyChannel" value="sms" <?= $orderOld['notifyChannel'] === 'sms' ? 'checked' : '' ?> required>
+                  <span class="payment-option-card">
+                    <strong>SMS Alert</strong>
+                    <small>Order details &amp; tracker link via SMS</small>
+                  </span>
+                </label>
               </div>
             </div>
 
