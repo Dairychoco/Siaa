@@ -24,8 +24,21 @@ if [ -n "$MYSQLHOST" ] && [ -n "$MYSQLDATABASE" ] && [ -f /var/www/html/dbtradin
   else
     echo "[R88] Database already initialized."
   fi
-  # Ensure primary admin accounts stay synced as admin on Railway MySQL
-  mysql --skip-ssl -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" "$MYSQLDATABASE" -e "UPDATE users SET role = 'admin' WHERE LOWER(email) IN ('mjrpalacol@gmail.com', 'reighvenkieth18@gmail.com');" 2>/dev/null || true
+  # Ensure primary admin accounts & latest schema migrations stay synced on Railway MySQL
+  mysql --skip-ssl -h "$MYSQLHOST" -P "${MYSQLPORT:-3306}" -u "${MYSQLUSER:-root}" "-p${MYSQLPASSWORD}" "$MYSQLDATABASE" -e "
+    UPDATE users SET role = 'admin' WHERE LOWER(email) IN ('mjrpalacol@gmail.com', 'reighvenkieth18@gmail.com');
+    ALTER TABLE tbl_orderinfo ADD COLUMN IF NOT EXISTS paymentStatus VARCHAR(32) NOT NULL DEFAULT 'Pending' AFTER paymentMethod;
+    ALTER TABLE tbl_contact_messages ADD COLUMN IF NOT EXISTS inquiry_status VARCHAR(32) NOT NULL DEFAULT 'Received' AFTER message;
+    ALTER TABLE tbl_contact_messages ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at;
+    CREATE TABLE IF NOT EXISTS tbl_user_wallets (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      provider VARCHAR(32) NOT NULL,
+      account_number VARCHAR(30) NOT NULL,
+      linked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uniq_user_provider (user_id, provider)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  " 2>/dev/null || true
 fi
 
 # Remove seed SQL from webroot so it cannot be downloaded publicly
