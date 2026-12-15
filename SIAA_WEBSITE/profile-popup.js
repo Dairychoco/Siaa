@@ -24,8 +24,8 @@
     const detailsFeedback = document.getElementById('pmDetailsFeedback');
     const detailsSubmit = document.getElementById('pmDetailsSubmit');
     const sendCodeBtn = document.getElementById('pmSendCodeBtn');
-    const verifyChannelEl = document.getElementById('pmVerifyChannel');
-    const editPhoneEl = document.getElementById('pmEditPhone');
+    const editEmailEl = document.getElementById('pmEditEmail');
+    const emailVerifiedTag = document.getElementById('pmEmailVerifiedTag');
     const profileHeadingEl = document.getElementById('profileModalEmail');
 
     if (sendCodeBtn && detailsForm && detailsFeedback) {
@@ -38,8 +38,7 @@
           const csrfInput = detailsForm.querySelector('input[name="csrf"]');
           fd.append('csrf', csrfInput ? csrfInput.value : '');
           fd.append('action', 'send_verify_code');
-          fd.append('verify_channel', verifyChannelEl ? verifyChannelEl.value : 'email');
-          fd.append('phone', editPhoneEl ? editPhoneEl.value.trim() : '');
+          fd.append('email', editEmailEl ? editEmailEl.value.trim() : '');
           const res = await fetch('r88_profile.php', {
             method: 'POST',
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -47,7 +46,7 @@
           });
           const data = await res.json();
           detailsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
-          detailsFeedback.textContent = data.msg || (data.ok ? 'Verification code sent.' : 'Unable to send code.');
+          detailsFeedback.textContent = data.msg || (data.ok ? 'Email verification code sent.' : 'Unable to send code.');
           detailsFeedback.hidden = false;
         } catch (err) {
           detailsFeedback.className = 'pm-alert err';
@@ -55,7 +54,7 @@
           detailsFeedback.hidden = false;
         }
         sendCodeBtn.disabled = false;
-        sendCodeBtn.textContent = 'Send Code';
+        sendCodeBtn.textContent = 'Send Email Code';
       });
     }
 
@@ -73,10 +72,14 @@
           });
           const data = await res.json();
           detailsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
-          detailsFeedback.textContent = data.msg || (data.ok ? 'Personal details updated.' : 'Unable to save details.');
+          detailsFeedback.textContent = data.msg || (data.ok ? 'Email confirmed and details saved.' : 'Unable to save details.');
           detailsFeedback.hidden = false;
           if (data.ok) {
             if (profileHeadingEl && data.username) profileHeadingEl.textContent = data.username;
+            if (emailVerifiedTag) {
+              emailVerifiedTag.classList.add('is-verified');
+              emailVerifiedTag.innerHTML = 'Email Verified &#10003;';
+            }
             const codeInp = document.getElementById('pmVerifyCode');
             if (codeInp) codeInp.value = '';
           }
@@ -86,7 +89,7 @@
           detailsFeedback.hidden = false;
         }
         detailsSubmit.disabled = false;
-        detailsSubmit.textContent = 'Verify & Save Details';
+        detailsSubmit.textContent = 'Confirm Email & Save Details';
       });
     }
 

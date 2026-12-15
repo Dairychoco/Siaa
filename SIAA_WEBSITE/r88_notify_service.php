@@ -164,28 +164,60 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
     $rawDet    = trim((string)$ord['orderDetails']);
     $itemBlock = explode("\n\nNotes:", $rawDet)[0];
     $lines     = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $itemBlock))));
-    $summary   = $lines ? $lines[0] . (count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '') : 'Material order';
-    $address   = '';
+    $structuredItems = [];
+    $cleanItemNames  = [];
+    foreach ($lines as $ln) {
+        if (preg_match('/^(\d+)\s*x\s*(.+?)(?:\s*\(SKU\s+([^)]+)\))?(?:\s*@\s*PHP\s*([0-9,]+\.\d{2}))?$/i', $ln, $lm)) {
+            $q = (int)$lm[1];
+            $n = trim($lm[2]);
+            $s = isset($lm[3]) ? trim($lm[3]) : '';
+            $p = isset($lm[4]) ? 'PHP ' . trim($lm[4]) : '';
+            $structuredItems[] = ['qty' => $q, 'name' => $n, 'sku' => $s, 'price' => $p];
+            $cleanItemNames[]  = "{$q}x {$n}";
+        } else {
+            $structuredItems[] = ['qty' => 1, 'name' => $ln, 'sku' => '', 'price' => ''];
+            $cleanItemNames[]  = $ln;
+        }
+    }
+    $summary = $cleanItemNames
+        ? $cleanItemNames[0] . (count($cleanItemNames) > 1 ? ' (+' . (count($cleanItemNames) - 1) . ' more)' : '')
+        : 'Material order';
+
+    $address = '';
     if (preg_match('/Address:\s*([^|\r\n]+)/i', $rawDet, $am)) {
         $address = trim($am[1]);
+    }
+    $remarks = '';
+    if (preg_match('/Remarks:\s*([^|\r\n]+)/i', $rawDet, $rm)) {
+        $remarks = trim($rm[1]);
     }
 
     $trackUrl  = r88OrderTrackUrl((string)$ord['orderID'], $token);
     $nowFmt    = date('M j, Y · g:i A') . ' PHT';
 
-    if ($eventType === 'status_updated') {
-        $subject = "[R88 Trading] Order {$ord['orderID']} is now {$statusLbl}";
-        $body    = "Hi {$ord['orderName']}, your R88 Trading order {$ord['orderID']} status is now {$statusLbl}.\n"
-                 . "Items: {$summary}\nTotal: {$totalStr} ({$payMethod})\n"
+    if ($channel === 'sms') {
+        $smsHead = $eventType === 'status_updated'
+            ? "R88 Trading: Order {$ord['orderID']} is now {$statusLbl}."
+            : "R88 Trading: Order {$ord['orderID']} confirmed ({$statusLbl}).";
+        $subject = $smsHead;
+        $body    = "{$smsHead} Items: {$summary} | Total: {$totalStr} ({$payMethod}) | {$nowFmt} | Track: {$trackUrl}";
+    } elseif ($eventType === 'status_updated') {
+        $subject = "[R88 Trading] Order {$ord['orderID']} — Status: {$statusLbl}";
+        $body    = "Hi {$ord['orderName']},\n\nYour R88 Trading order {$ord['orderID']} is now {$statusLbl}.\n"
+                 . "Items: " . implode(', ', $cleanItemNames) . "\n"
+                 . "Total: {$totalStr} ({$payMethod})\n"
+                 . ($address !== '' ? "Delivery Address: {$address}\n" : '')
                  . "Updated: {$nowFmt}\n"
                  . "Track live: {$trackUrl}";
     } else {
         $subject = "[R88 Trading] Order Confirmation — {$ord['orderID']}";
-        $body    = "Hi {$ord['orderName']}, thank you for ordering from R88 Trading!\n"
-                 . "Order ID: {$ord['orderID']}\nStatus: {$statusLbl}\n"
-                 . "Items: {$summary}\nTotal: {$totalStr} ({$payMethod})\n"
+        $body    = "Hi {$ord['orderName']},\n\nThank you for ordering from R88 Trading!\n"
+                 . "Order ID: {$ord['orderID']} ({$statusLbl})\n"
+                 . "Items: " . implode(', ', $cleanItemNames) . "\n"
+                 . "Total: {$totalStr} ({$payMethod})\n"
+                 . ($address !== '' ? "Delivery Address: {$address}\n" : '')
                  . "Placed: {$nowFmt}\n"
-                 . "Track your order live: {$trackUrl}";
+                 . "Track live: {$trackUrl}";
     }
 
     $res = r88CallRailway('/api/notify', [
@@ -194,12 +226,14 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
         'to'          => $recipient,
         'orderID'     => (string)$ord['orderID'],
         'customer'    => (string)$ord['orderName'],
+        'phone'       => $phone,
         'status'      => $statusLbl,
         'summary'     => $summary,
-        'items'       => $lines,
+        'items'       => $structuredItems,
         'total'       => $totalStr,
         'payment'     => $payMethod,
         'address'     => $address,
+        'remarks'     => $remarks,
         'trackerUrl'  => $trackUrl,
         'timestamp'   => $nowFmt,
         'subject'     => $subject,

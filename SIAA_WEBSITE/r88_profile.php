@@ -35,30 +35,21 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         echo json_encode(['ok' => false, 'msg' => 'Session expired. Please refresh and try again.']);
         exit;
     }
-    $channel = (($_POST['verify_channel'] ?? 'email') === 'sms') ? 'sms' : 'email';
-    $dest    = $channel === 'sms' ? trim((string)($_POST['phone'] ?? $profilePhone)) : $profileEmail;
-    if ($channel === 'sms') {
-        $digits = preg_replace('/\D+/', '', $dest);
-        if (strlen($digits) < 7 || strlen($digits) > 15) {
-            echo json_encode(['ok' => false, 'msg' => 'Enter a valid mobile number first to receive an SMS code.']);
-            exit;
-        }
-    } elseif (!filter_var($dest, FILTER_VALIDATE_EMAIL)) {
-        echo json_encode(['ok' => false, 'msg' => 'No valid email address on file for verification.']);
+    $targetEmail = trim((string)($_POST['email'] ?? $profileEmail));
+    if (!filter_var($targetEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($targetEmail) > 255) {
+        echo json_encode(['ok' => false, 'msg' => 'Please enter a valid email address to verify.']);
         exit;
     }
     try {
-        $sent = r88SendVerificationCode($pdo, $userId, $channel, $dest, $profileUsername, 'profile_update');
+        $sent = r88SendVerificationCode($pdo, $userId, 'email', $targetEmail, $profileUsername, 'profile_update');
         if (!empty($sent['delivered'])) {
-            $msg = $channel === 'sms'
-                ? "A 6-digit verification code was sent via SMS to {$dest}."
-                : "A 6-digit verification code was sent to {$dest}. Check your inbox or spam folder.";
+            $msg = "A 6-digit email verification code was sent to {$targetEmail}. Check your inbox or spam folder.";
         } else {
-            $msg = "Test code: {$sent['demoCode']} — Add RESEND_API_KEY (or Gmail SMTP_*) in Railway Variables to deliver to Gmail.";
+            $msg = "Verification code for {$targetEmail}: {$sent['demoCode']} (Add RESEND_API_KEY or Gmail SMTP_* on Railway to deliver to Gmail inbox)";
         }
         echo json_encode(['ok' => true, 'delivered' => !empty($sent['delivered']), 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
     } catch (PDOException $e) {
-        echo json_encode(['ok' => false, 'msg' => 'Unable to send verification code right now.']);
+        echo json_encode(['ok' => false, 'msg' => 'Unable to send email verification code right now.']);
     }
     exit;
 }
@@ -108,7 +99,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
             exit;
         }
 
-        $pdo->prepare("UPDATE users SET username = ?, email = ?, phone = ? WHERE id = ?")
+        $pdo->prepare("UPDATE users SET username = ?, email = ?, email_verified_at = NOW(), phone = ? WHERE id = ?")
             ->execute([$newUsername, $newEmail, $newPhone !== '' ? $newPhone : null, $userId]);
 
         $_SESSION['email']    = $newEmail;
@@ -116,10 +107,11 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
 
         echo json_encode([
             'ok'       => true,
-            'msg'      => 'Personal details verified and updated.',
+            'msg'      => 'Email confirmed and personal details saved.',
             'username' => $newUsername,
             'email'    => $newEmail,
             'phone'    => $newPhone,
+            'verified' => true,
             'initial'  => strtoupper(substr($newUsername, 0, 1) ?: 'U'),
         ]);
     } catch (PDOException $e) {

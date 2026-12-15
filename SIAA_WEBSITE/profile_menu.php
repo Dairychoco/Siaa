@@ -24,17 +24,19 @@ $pmStatusCounts = [
 $pmOrdersSeenTs = (int)($_SESSION['cust_orders_seen_ts'] ?? 0);
 $pmOrdersUnread = 0;
 
+$pmEmailVerified = false;
 if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
     try {
-        $uStmt = $pdo->prepare("SELECT username, email, phone, role, created_at FROM users WHERE id = ?");
+        $uStmt = $pdo->prepare("SELECT username, email, email_verified_at, phone, role, created_at FROM users WHERE id = ?");
         $uStmt->execute([$pmUserId]);
         $uRow = $uStmt->fetch();
         if ($uRow) {
-            $pmEmail    = (string)$uRow['email'];
-            $pmUsername = trim((string)($uRow['username'] ?? '')) ?: explode('@', $pmEmail)[0];
-            $pmPhone    = trim((string)($uRow['phone'] ?? ''));
-            $pmRole     = (string)($uRow['role'] ?: 'user');
-            $pmJoined   = (string)($uRow['created_at'] ?? '');
+            $pmEmail         = (string)$uRow['email'];
+            $pmUsername      = trim((string)($uRow['username'] ?? '')) ?: explode('@', $pmEmail)[0];
+            $pmPhone         = trim((string)($uRow['phone'] ?? ''));
+            $pmRole          = (string)($uRow['role'] ?: 'user');
+            $pmJoined        = (string)($uRow['created_at'] ?? '');
+            $pmEmailVerified = !empty($uRow['email_verified_at']);
         }
     } catch (PDOException $e) {}
 
@@ -333,11 +335,13 @@ $ttStatuses = [
         <span class="pm-settings-title">Account Settings</span>
       </div>
 
-      <!-- Personal Details (Editable with OTP Verification) -->
+      <!-- Personal Details (Editable with Email Verification) -->
       <div class="pm-section pm-details-card">
         <div class="pm-section-head">
           <h3>Personal Details</h3>
-          <span class="pm-verify-tag">Verification Required</span>
+          <span class="pm-verify-tag<?= $pmEmailVerified ? ' is-verified' : '' ?>" id="pmEmailVerifiedTag">
+            <?= $pmEmailVerified ? 'Email Verified &#10003;' : 'Email Verification Required' ?>
+          </span>
         </div>
         <div class="pm-alert" id="pmDetailsFeedback" role="status" hidden></div>
         <form id="pmDetailsForm" method="post" action="r88_profile.php">
@@ -349,24 +353,20 @@ $ttStatuses = [
           </div>
           <div class="pm-field">
             <label for="pmEditEmail">Email Address</label>
-            <input type="email" id="pmEditEmail" name="email" value="<?= $pmEsc($pmEmail) ?>" maxlength="255" required>
+            <div class="pm-verify-row" style="margin-bottom:0;">
+              <input type="email" id="pmEditEmail" name="email" value="<?= $pmEsc($pmEmail) ?>" maxlength="255" required>
+              <button type="button" class="pm-btn alt" id="pmSendCodeBtn" style="white-space:nowrap;">Send Email Code</button>
+            </div>
           </div>
           <div class="pm-field">
-            <label for="pmEditPhone">Mobile Number <span style="font-weight:400;color:#687178;">(for SMS verification &amp; order alerts)</span></label>
+            <label for="pmEditPhone">Mobile Number <span style="font-weight:400;color:#687178;">(optional — for SMS order alerts)</span></label>
             <input type="tel" id="pmEditPhone" name="phone" value="<?= $pmEsc($pmPhone) ?>" placeholder="0917-123-4567" maxlength="30">
           </div>
-          <div class="pm-verify-row">
-            <select id="pmVerifyChannel" name="verify_channel" aria-label="Verification channel">
-              <option value="email">Verify via Email</option>
-              <option value="sms">Verify via SMS</option>
-            </select>
-            <button type="button" class="pm-btn alt" id="pmSendCodeBtn">Send Code</button>
-          </div>
           <div class="pm-field">
-            <label for="pmVerifyCode">6-Digit Verification Code</label>
-            <input type="text" id="pmVerifyCode" name="verification_code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code" required>
+            <label for="pmVerifyCode">6-Digit Email Verification Code</label>
+            <input type="text" id="pmVerifyCode" name="verification_code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code sent to your email" required>
           </div>
-          <button type="submit" class="pm-btn primary full" id="pmDetailsSubmit">Verify &amp; Save Details</button>
+          <button type="submit" class="pm-btn primary full" id="pmDetailsSubmit">Confirm Email &amp; Save Details</button>
         </form>
       </div>
 

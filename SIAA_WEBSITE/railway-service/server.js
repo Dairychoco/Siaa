@@ -228,9 +228,21 @@ app.post('/api/notify', requireSecret, async (req, res) => {
     const badgeBg = isDone ? '#e7f6ed' : '#fbf2df';
     const badgeFg = isDone ? '#1f6e43' : '#8a621c';
 
-    const itemList = Array.isArray(items) && items.length > 0 ? items : (summary ? [summary] : []);
+    const itemList = Array.isArray(items) && items.length > 0 ? items : (summary ? [{ qty: 1, name: summary, sku: '', price: '' }] : []);
     const itemRows = itemList
-      .map((line) => `<tr><td style="padding:7px 0;border-bottom:1px solid #efede7;font-size:13px;color:#171b1e;">${esc(line)}</td></tr>`)
+      .map((it) => {
+        if (typeof it === 'string') {
+          return `<tr><td colspan="3" style="padding:8px 0;border-bottom:1px solid #efede7;font-size:13px;color:#171b1e;">${esc(it)}</td></tr>`;
+        }
+        return `<tr>
+          <td style="padding:8px 8px 8px 0;border-bottom:1px solid #efede7;font-size:12px;font-weight:800;color:#171b1e;white-space:nowrap;vertical-align:top;">${esc(it.qty || 1)}&times;</td>
+          <td style="padding:8px 8px 8px 0;border-bottom:1px solid #efede7;font-size:13px;color:#171b1e;vertical-align:top;">
+            ${esc(it.name || '')}
+            ${it.sku ? `<div style="font-size:11px;color:#7a8288;margin-top:2px;">SKU: ${esc(it.sku)}</div>` : ''}
+          </td>
+          <td align="right" style="padding:8px 0;border-bottom:1px solid #efede7;font-size:12px;font-weight:700;color:#4d555c;white-space:nowrap;vertical-align:top;">${esc(it.price || '')}</td>
+        </tr>`;
+      })
       .join('');
 
     const headline = event === 'status_updated'
