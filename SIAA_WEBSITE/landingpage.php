@@ -151,9 +151,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
 }
 
 $isAdmin     = $loggedIn && ($currentRole === 'admin');
-$productsUrl = $isAdmin ? 'inventory.php' : 'r88_products.php';
+$productsUrl = 'r88_products.php';
 $projectsUrl = 'r88_projects.php';
-$orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
+$orderUrl    = 'r88_order.php';
 ?>
 <!doctype html>
 <html lang="en">
