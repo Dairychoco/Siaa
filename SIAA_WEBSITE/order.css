@@ -1159,6 +1159,140 @@ button {
   box-shadow: inset 0 0 0 3px var(--gold-deep);
 }
 
+.payment-option-card.has-brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px 11px 38px;
+}
+
+.pay-brand-ic {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font: 800 12px "Manrope", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.pay-brand-ic.cod {
+  background: #171b1e;
+  color: #edc77f;
+  font-size: 10px;
+}
+
+.pay-brand-ic.gcash {
+  background: #007dfe;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.pay-brand-ic.maya {
+  background: #00b259;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.pay-brand-ic.shopeepay {
+  background: #ee4d2d;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.pay-card-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pay-card-copy strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wallet-status-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #efede7;
+  color: #555e65;
+  font: 700 10px "DM Sans", sans-serif;
+}
+
+.wallet-status-pill.is-linked {
+  background: #e7f6ed;
+  color: #1f6e43;
+}
+
+.wallet-link-panel[hidden] {
+  display: none;
+}
+
+.wallet-link-panel {
+  margin-top: 10px;
+  padding: 12px 13px;
+  background: #fbf8f1;
+  border: 1px solid #e7cf9d;
+  border-radius: 4px;
+}
+
+.wallet-link-head strong {
+  display: block;
+  font: 800 12px "Manrope", sans-serif;
+  color: var(--ink);
+}
+
+.wallet-link-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wallet-link-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.wallet-link-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px !important;
+  font-size: 13px !important;
+}
+
+.wallet-link-btn {
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  font-size: 11px !important;
+  white-space: nowrap;
+}
+
+.wallet-link-feedback[hidden] {
+  display: none;
+}
+
+.wallet-link-feedback {
+  margin-top: 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wallet-link-feedback.ok {
+  color: #1f6e43;
+}
+
+.wallet-link-feedback.err {
+  color: #b42318;
+}
+
 .checkout-submit {
   width: 100%;
   margin-top: 6px;

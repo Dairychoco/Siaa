@@ -8,10 +8,94 @@ if (empty($_SESSION['csrf'])) {
 }
 
 $allowedPayments = [
-    'Cash on Delivery' => 'Pay cash upon warehouse delivery or pickup',
-    'GCash / E-Wallet' => 'Send payment via GCash / Maya after order confirmation',
-    'Bank Transfer'    => 'BDO / BPI transfer with receipt verification',
+    'Cash on Delivery' => [
+        'hint'   => 'Pay cash upon warehouse delivery or pickup',
+        'badge'  => 'COD',
+        'cls'    => 'cod',
+        'wallet' => false,
+    ],
+    'GCash' => [
+        'hint'   => 'Link & pay via GCash app',
+        'badge'  => 'G',
+        'cls'    => 'gcash',
+        'wallet' => true,
+        'appUrl' => 'https://m.gcash.com/',
+    ],
+    'Maya' => [
+        'hint'   => 'Link & pay via Maya app',
+        'badge'  => 'M',
+        'cls'    => 'maya',
+        'wallet' => true,
+        'appUrl' => 'https://www.maya.ph/',
+    ],
+    'ShopeePay' => [
+        'hint'   => 'Link & pay via ShopeePay app',
+        'badge'  => 'S',
+        'cls'    => 'shopeepay',
+        'wallet' => true,
+        'appUrl' => 'https://shopeepay.ph/',
+    ],
 ];
+
+function maskWalletNum(string $num): string {
+    $d = preg_replace('/\D+/', '', $num);
+    if (strlen($d) < 6) return $num;
+    return substr($d, 0, 2) . str_repeat('•', max(2, strlen($d) - 6)) . substr($d, -4);
+}
+
+// Load linked E-Wallets for signed-in user
+$linkedWallets = [];
+$curUid = !empty($loggedIn) ? (int)($_SESSION['user_id'] ?? 0) : 0;
+if ($pdo && $curUid > 0) {
+    try {
+        $wStmt = $pdo->prepare("SELECT provider, account_number FROM tbl_user_wallets WHERE user_id = ?");
+        $wStmt->execute([$curUid]);
+        foreach ($wStmt->fetchAll() as $wRow) {
+            $linkedWallets[(string)$wRow['provider']] = (string)$wRow['account_number'];
+        }
+    } catch (PDOException $e) {}
+}
+
+// AJAX: Link an E-Wallet account (GCash / Maya / ShopeePay)
+if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'link_wallet') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!$loggedIn || $curUid < 1) {
+        echo json_encode(['ok' => false, 'msg' => 'Please sign in to link an e-wallet.']);
+        exit;
+    }
+    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        echo json_encode(['ok' => false, 'msg' => 'Session expired. Please reload and try again.']);
+        exit;
+    }
+    $prov = trim((string)($_POST['provider'] ?? ''));
+    $acct = trim((string)($_POST['account_number'] ?? ''));
+    $digits = preg_replace('/\D+/', '', $acct);
+    if (empty($allowedPayments[$prov]['wallet'])) {
+        echo json_encode(['ok' => false, 'msg' => 'Unsupported e-wallet provider.']);
+        exit;
+    }
+    if (strlen($digits) < 10 || strlen($digits) > 15) {
+        echo json_encode(['ok' => false, 'msg' => "Please enter a valid {$prov} mobile number (10–15 digits)."]);
+        exit;
+    }
+    try {
+        $pdo->prepare(
+            "INSERT INTO tbl_user_wallets (user_id, provider, account_number)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE account_number = VALUES(account_number), linked_at = CURRENT_TIMESTAMP"
+        )->execute([$curUid, $prov, $acct]);
+        echo json_encode([
+            'ok'       => true,
+            'provider' => $prov,
+            'account'  => $acct,
+            'masked'   => maskWalletNum($acct),
+            'msg'      => "{$prov} account linked successfully.",
+        ]);
+    } catch (PDOException $e) {
+        echo json_encode(['ok' => false, 'msg' => 'Unable to link e-wallet right now.']);
+    }
+    exit;
+}
 
 $orderErrors = [];
 $orderOld    = [
@@ -62,6 +146,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         if (!array_key_exists($orderOld['paymentMethod'], $allowedPayments)) {
             $orderErrors[] = "Please choose a valid payment method.";
             $orderOld['paymentMethod'] = 'Cash on Delivery';
+        } elseif (!empty($allowedPayments[$orderOld['paymentMethod']]['wallet']) && empty($linkedWallets[$orderOld['paymentMethod']])) {
+            $orderErrors[] = "Please link your {$orderOld['paymentMethod']} account first before placing your order.";
         }
         if (mb_strlen($orderOld['orderNotes']) > 500) {
             $orderErrors[] = "Notes can be up to 500 characters.";
@@ -144,9 +230,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 
                     $nowStr     = date('Y-m-d H:i:s');
                     $trackToken = bin2hex(random_bytes(8));
+                    $payStatus  = !empty($allowedPayments[$orderOld['paymentMethod']]['wallet']) ? 'Paid (E-Wallet)' : 'Pending (COD)';
                     $stmt = $pdo->prepare(
-                        "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, notifyChannel, contactPhone, trackToken, orderTotal, statusUpdatedAt)
-                         VALUES (?, ?, ?, ?, ?, 'Order Received', ?, ?, ?, ?, ?, ?)"
+                        "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, paymentStatus, notifyChannel, contactPhone, trackToken, orderTotal, statusUpdatedAt)
+                         VALUES (?, ?, ?, ?, ?, 'Order Received', ?, ?, ?, ?, ?, ?, ?)"
                     );
                     $stmt->execute([
                         bin2hex(random_bytes(4)),
@@ -155,6 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                         $details,
                         $nowStr,
                         $orderOld['paymentMethod'],
+                        $payStatus,
                         $orderOld['notifyChannel'],
                         $orderOld['contactPhone'],
                         $trackToken,
@@ -536,17 +624,50 @@ foreach ($orderCategories as $category => $groups) {
             <div class="checkout-field">
               <label>Payment Method</label>
               <div class="payment-options" role="radiogroup" aria-label="Payment method">
-                <?php foreach ($allowedPayments as $pmLabel => $pmHint):
+                <?php foreach ($allowedPayments as $pmLabel => $pmCfg):
                     $pmChecked = ($orderOld['paymentMethod'] === $pmLabel);
+                    $isWallet  = !empty($pmCfg['wallet']);
+                    $linkedNum = $isWallet ? ($linkedWallets[$pmLabel] ?? '') : '';
                 ?>
                   <label class="payment-option">
-                    <input type="radio" name="paymentMethod" value="<?= e($pmLabel) ?>" <?= $pmChecked ? 'checked' : '' ?> required>
-                    <span class="payment-option-card">
-                      <strong><?= e($pmLabel) ?></strong>
-                      <small><?= e($pmHint) ?></small>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="<?= e($pmLabel) ?>"
+                      data-is-wallet="<?= $isWallet ? '1' : '0' ?>"
+                      data-app-url="<?= e($pmCfg['appUrl'] ?? '') ?>"
+                      <?= $pmChecked ? 'checked' : '' ?>
+                      required
+                    >
+                    <span class="payment-option-card has-brand">
+                      <span class="pay-brand-ic <?= e($pmCfg['cls']) ?>" aria-hidden="true"><?= e($pmCfg['badge']) ?></span>
+                      <span class="pay-card-copy">
+                        <strong>
+                          <?= e($pmLabel) ?>
+                          <?php if ($isWallet): ?>
+                            <span class="wallet-status-pill<?= $linkedNum !== '' ? ' is-linked' : '' ?>" data-wallet-pill="<?= e($pmLabel) ?>">
+                              <?= $linkedNum !== '' ? 'Linked ✓ ' . e(maskWalletNum($linkedNum)) : 'Link App' ?>
+                            </span>
+                          <?php endif; ?>
+                        </strong>
+                        <small><?= e($pmCfg['hint']) ?></small>
+                      </span>
                     </span>
                   </label>
                 <?php endforeach; ?>
+              </div>
+
+              <!-- TikTok Shop-Style E-Wallet App Link Panel -->
+              <div class="wallet-link-panel" id="walletLinkPanel" hidden>
+                <div class="wallet-link-head">
+                  <strong id="walletPanelTitle">Link GCash Account</strong>
+                  <span id="walletPanelSub">Redirects to the app to authorize payment</span>
+                </div>
+                <div class="wallet-link-row">
+                  <input type="tel" id="walletAccountInput" placeholder="0917-123-4567" maxlength="20" aria-label="E-Wallet mobile number">
+                  <button type="button" class="btn primary wallet-link-btn" id="walletLinkTrigger">Open App &amp; Link ↗</button>
+                </div>
+                <div class="wallet-link-feedback" id="walletLinkFeedback" hidden></div>
               </div>
             </div>
 
@@ -588,6 +709,7 @@ foreach ($orderCategories as $category => $groups) {
 
     <script>
       window.R88_CATALOG = <?= json_encode($catalogProducts, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+      window.R88_LINKED_WALLETS = <?= json_encode($linkedWallets, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
     </script>
   <?php endif; ?>
 </main>

@@ -433,12 +433,140 @@
     }
   });
 
+  // -------------------------------------------------------
+  // TikTok Shop-Style E-Wallet App Linking (GCash / Maya / ShopeePay)
+  // -------------------------------------------------------
+  const linkedWallets = Object.assign({}, window.R88_LINKED_WALLETS || {});
+  const walletPanel = document.getElementById('walletLinkPanel');
+  const walletTitle = document.getElementById('walletPanelTitle');
+  const walletSub = document.getElementById('walletPanelSub');
+  const walletInput = document.getElementById('walletAccountInput');
+  const walletTrigger = document.getElementById('walletLinkTrigger');
+  const walletFeedback = document.getElementById('walletLinkFeedback');
+
+  function selectedPayRadio() {
+    return document.querySelector('#orderForm input[name="paymentMethod"]:checked');
+  }
+
+  function syncWalletPanel() {
+    if (!walletPanel) return;
+    const radio = selectedPayRadio();
+    const isWallet = radio && radio.getAttribute('data-is-wallet') === '1';
+    if (!isWallet) {
+      walletPanel.hidden = true;
+      return;
+    }
+    const prov = radio.value;
+    const existing = linkedWallets[prov] || '';
+    walletPanel.hidden = false;
+    if (walletTitle) {
+      walletTitle.textContent = existing ? (prov + ' Account Linked') : ('Link ' + prov + ' Account');
+    }
+    if (walletSub) {
+      walletSub.textContent = existing
+        ? 'Linked number: ' + existing + ' — update or re-authorize below if needed.'
+        : 'Enter your ' + prov + ' mobile number, then tap to open the ' + prov + ' app & authorize.';
+    }
+    if (walletInput && !walletInput.value && existing) {
+      walletInput.value = existing;
+    } else if (walletInput && existing) {
+      walletInput.value = existing;
+    }
+    if (walletTrigger) {
+      walletTrigger.textContent = existing ? ('Re-Link ' + prov + ' ↗') : ('Open ' + prov + ' App & Link ↗');
+    }
+    if (walletFeedback) walletFeedback.hidden = true;
+  }
+
+  document.querySelectorAll('#orderForm input[name="paymentMethod"]').forEach((r) => {
+    r.addEventListener('change', () => {
+      if (walletInput) walletInput.value = linkedWallets[r.value] || '';
+      syncWalletPanel();
+    });
+  });
+
+  if (walletTrigger) {
+    walletTrigger.addEventListener('click', async () => {
+      const radio = selectedPayRadio();
+      if (!radio || radio.getAttribute('data-is-wallet') !== '1') return;
+      const prov = radio.value;
+      const appUrl = radio.getAttribute('data-app-url') || '';
+      const acct = walletInput ? walletInput.value.trim() : '';
+      const digits = acct.replace(/\D+/g, '');
+
+      if (digits.length < 10 || digits.length > 15) {
+        if (walletFeedback) {
+          walletFeedback.className = 'wallet-link-feedback err';
+          walletFeedback.textContent = 'Enter a valid ' + prov + ' mobile number (10–15 digits) first.';
+          walletFeedback.hidden = false;
+        }
+        return;
+      }
+
+      // Open wallet app / web authorization portal in a new tab
+      if (appUrl) {
+        window.open(appUrl, '_blank', 'noopener,noreferrer');
+      }
+
+      walletTrigger.disabled = true;
+      walletTrigger.textContent = 'Linking...';
+      try {
+        const csrfEl = document.querySelector('#orderForm input[name="csrf"]');
+        const fd = new FormData();
+        fd.append('action', 'link_wallet');
+        fd.append('csrf', csrfEl ? csrfEl.value : '');
+        fd.append('provider', prov);
+        fd.append('account_number', acct);
+        const res = await fetch('r88_order.php', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data && data.ok) {
+          linkedWallets[prov] = data.account;
+          const pill = document.querySelector('[data-wallet-pill="' + prov + '"]');
+          if (pill) {
+            pill.classList.add('is-linked');
+            pill.textContent = 'Linked ✓ ' + data.masked;
+          }
+          if (walletFeedback) {
+            walletFeedback.className = 'wallet-link-feedback ok';
+            walletFeedback.textContent = data.msg;
+            walletFeedback.hidden = false;
+          }
+          syncWalletPanel();
+        } else if (walletFeedback) {
+          walletFeedback.className = 'wallet-link-feedback err';
+          walletFeedback.textContent = (data && data.msg) || 'Unable to link account.';
+          walletFeedback.hidden = false;
+        }
+      } catch (err) {
+        if (walletFeedback) {
+          walletFeedback.className = 'wallet-link-feedback err';
+          walletFeedback.textContent = 'Connection error. Please try again.';
+          walletFeedback.hidden = false;
+        }
+      }
+      walletTrigger.disabled = false;
+      syncWalletPanel();
+    });
+  }
+
   const orderForm = document.getElementById('orderForm');
   if (orderForm) {
     orderForm.addEventListener('submit', (e) => {
       const items = activeCheckoutItems();
       if (items.length === 0) {
         e.preventDefault();
+        return;
+      }
+      const radio = selectedPayRadio();
+      if (radio && radio.getAttribute('data-is-wallet') === '1' && !linkedWallets[radio.value]) {
+        e.preventDefault();
+        syncWalletPanel();
+        if (walletFeedback) {
+          walletFeedback.className = 'wallet-link-feedback err';
+          walletFeedback.textContent = 'Please tap "Open ' + radio.value + ' App & Link" to authorize before placing your order.';
+          walletFeedback.hidden = false;
+        }
+        if (walletInput) walletInput.focus();
         return;
       }
       const holder = document.getElementById('orderSelections');
@@ -455,5 +583,6 @@
     });
   }
 
+  syncWalletPanel();
   renderCart();
 })();
