@@ -251,11 +251,6 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
     <!-- Overview KPIs -->
     <section class="adm-stats" aria-label="System overview">
         <div class="adm-stat">
-            <span>Total Accounts</span>
-            <b><?= (int)$stats['total'] ?></b>
-            <small><?= count($adminAccounts) ?> admin &middot; <?= count($customerAccounts) ?> customer &middot; <?= (int)$stats['recent'] ?> new (7d)</small>
-        </div>
-        <div class="adm-stat">
             <span>Inventory SKUs</span>
             <b><?= $invStats['skus'] ?></b>
             <small><?= number_format($invStats['units']) ?> total units in stock</small>

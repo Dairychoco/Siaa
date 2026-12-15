@@ -35,10 +35,11 @@ $authNext  = '';
 $openModalOnLoad = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
-    $authMode  = (($_POST['mode'] ?? 'login') === 'register') ? 'register' : 'login';
-    $authEmail = trim((string)($_POST['email'] ?? ''));
-    $authNext  = trim((string)($_POST['next'] ?? ''));
-    $password  = (string)($_POST['password'] ?? '');
+    $authMode     = (($_POST['mode'] ?? 'login') === 'register') ? 'register' : 'login';
+    $authUsername = trim((string)($_POST['username'] ?? ''));
+    $authEmail    = trim((string)($_POST['email'] ?? ''));
+    $authNext     = trim((string)($_POST['next'] ?? ''));
+    $password     = (string)($_POST['password'] ?? '');
 
     if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
         $authError = 'Invalid request. Please refresh and try again.';
@@ -47,7 +48,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
     } elseif (!filter_var($authEmail, FILTER_VALIDATE_EMAIL)) {
         $authError = 'Please enter a valid email address.';
     } elseif ($authMode === 'register') {
-        if (
+        if ($authUsername === '') {
+            $authUsername = preg_replace('/[^A-Za-z0-9._-]/', '', explode('@', $authEmail)[0]);
+            if (strlen($authUsername) < 3) $authUsername = 'user' . random_int(100, 999);
+        }
+        if (!preg_match('/^[A-Za-z0-9._-]{3,30}$/', $authUsername)) {
+            $authError = 'Username must be 3–30 characters (letters, numbers, ., _, -).';
+        } elseif (
             strlen($password) < 8
             || !preg_match('/[A-Z]/', $password)
             || !preg_match('/[a-z]/', $password)
@@ -57,17 +64,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
             $authError = 'Password must be 8+ characters with uppercase, lowercase, a number, and a special character.';
         } else {
             try {
-                $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ?');
-                $stmt->execute([$authEmail]);
+                $stmt = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1');
+                $stmt->execute([$authEmail, $authUsername]);
                 if ($stmt->fetch()) {
-                    $authError = 'An account with that email already exists.';
+                    $authError = 'An account with that email or username already exists.';
                 } else {
-                    $stmt = $pdo->prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)');
-                    $stmt->execute([$authEmail, password_hash($password, PASSWORD_DEFAULT)]);
+                    $stmt = $pdo->prepare('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)');
+                    $stmt->execute([$authUsername, $authEmail, password_hash($password, PASSWORD_DEFAULT)]);
                     $newId = (int)$pdo->lastInsertId();
                     session_regenerate_id(true);
-                    $_SESSION['user_id'] = $newId;
-                    $_SESSION['email']   = $authEmail;
+                    $_SESSION['user_id']  = $newId;
+                    $_SESSION['username'] = $authUsername;
+                    $_SESSION['email']    = $authEmail;
                     $role = refreshRole($pdo) ?? 'user';
                     $target = redirectTargetForRole($role, $authNext);
 

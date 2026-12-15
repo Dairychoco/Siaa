@@ -2,12 +2,13 @@
 date_default_timezone_set('Asia/Manila');
 $requireAuth = true;
 require_once __DIR__ . '/r88_bootstrap.php';
+require_once __DIR__ . '/r88_notify_service.php';
 
 $userId = (int)($_SESSION['user_id'] ?? 0);
 $userRecord = null;
 if ($pdo && $userId > 0) {
     try {
-        $stmt = $pdo->prepare("SELECT id, email, role, created_at FROM users WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT id, username, email, phone, role, created_at FROM users WHERE id = ?");
         $stmt->execute([$userId]);
         $userRecord = $stmt->fetch();
     } catch (PDOException $e) {
@@ -15,16 +16,116 @@ if ($pdo && $userId > 0) {
     }
 }
 
-$profileEmail = (string)($userRecord['email'] ?? $_SESSION['email'] ?? '');
-$profileRole  = (string)($userRecord['role'] ?? ($isAdmin ? 'admin' : 'user'));
-$isAdminUser  = ($profileRole === 'admin');
-$joinedRaw    = (string)($userRecord['created_at'] ?? '');
-$joinedTs     = $joinedRaw !== '' ? strtotime($joinedRaw) : false;
-$joinedLabel  = $joinedTs ? date('M j, Y', $joinedTs) : '—';
-$initial      = strtoupper(substr(trim($profileEmail), 0, 1) ?: 'U');
+$profileEmail    = (string)($userRecord['email'] ?? $_SESSION['email'] ?? '');
+$profileUsername = trim((string)($userRecord['username'] ?? '')) ?: explode('@', $profileEmail)[0];
+$profilePhone    = trim((string)($userRecord['phone'] ?? ''));
+$profileRole     = (string)($userRecord['role'] ?? ($isAdmin ? 'admin' : 'user'));
+$isAdminUser     = ($profileRole === 'admin');
+$joinedRaw       = (string)($userRecord['created_at'] ?? '');
+$joinedTs        = $joinedRaw !== '' ? strtotime($joinedRaw) : false;
+$joinedLabel     = $joinedTs ? date('M j, Y', $joinedTs) : '—';
+$initial         = strtoupper(substr(trim($profileUsername ?: $profileEmail), 0, 1) ?: 'U');
 
-// Handle Change Password POST (supports AJAX JSON from profile popup + standard POST)
+// Handle AJAX / POST actions: send_verify_code, update_personal_details, change_password
 $isAjax = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest');
+
+if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_verify_code') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        echo json_encode(['ok' => false, 'msg' => 'Session expired. Please refresh and try again.']);
+        exit;
+    }
+    $channel = (($_POST['verify_channel'] ?? 'email') === 'sms') ? 'sms' : 'email';
+    $dest    = $channel === 'sms' ? trim((string)($_POST['phone'] ?? $profilePhone)) : $profileEmail;
+    if ($channel === 'sms') {
+        $digits = preg_replace('/\D+/', '', $dest);
+        if (strlen($digits) < 7 || strlen($digits) > 15) {
+            echo json_encode(['ok' => false, 'msg' => 'Enter a valid mobile number first to receive an SMS code.']);
+            exit;
+        }
+    } elseif (!filter_var($dest, FILTER_VALIDATE_EMAIL)) {
+        echo json_encode(['ok' => false, 'msg' => 'No valid email address on file for verification.']);
+        exit;
+    }
+    try {
+        $sent = r88SendVerificationCode($pdo, $userId, $channel, $dest, $profileUsername, 'profile_update');
+        $msg  = $channel === 'sms'
+            ? "A 6-digit verification code was sent via SMS to {$dest}."
+            : "A 6-digit verification code was sent to {$dest}.";
+        if (!empty($sent['demoCode'])) {
+            $msg .= " (Local test code: {$sent['demoCode']} — connect Railway in r88_notify_config.php for live delivery)";
+        }
+        echo json_encode(['ok' => true, 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
+    } catch (PDOException $e) {
+        echo json_encode(['ok' => false, 'msg' => 'Unable to send verification code right now.']);
+    }
+    exit;
+}
+
+if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_personal_details') {
+    header('Content-Type: application/json; charset=utf-8');
+    $newUsername = trim((string)($_POST['username'] ?? ''));
+    $newEmail    = trim((string)($_POST['email'] ?? ''));
+    $newPhone    = trim((string)($_POST['phone'] ?? ''));
+    $otpCode     = trim((string)($_POST['verification_code'] ?? ''));
+
+    if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+        echo json_encode(['ok' => false, 'msg' => 'Session expired. Please refresh and try again.']);
+        exit;
+    }
+    if (!preg_match('/^[A-Za-z0-9._-]{3,30}$/', $newUsername)) {
+        echo json_encode(['ok' => false, 'msg' => 'Username must be 3–30 characters (letters, numbers, ., _, -).']);
+        exit;
+    }
+    if (!filter_var($newEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($newEmail) > 255) {
+        echo json_encode(['ok' => false, 'msg' => 'Please enter a valid email address.']);
+        exit;
+    }
+    if ($newPhone !== '') {
+        $digits = preg_replace('/\D+/', '', $newPhone);
+        if (strlen($digits) < 7 || strlen($digits) > 15) {
+            echo json_encode(['ok' => false, 'msg' => 'Please enter a valid mobile number (7–15 digits) or leave blank.']);
+            exit;
+        }
+    }
+    if (!r88VerifyCode($pdo, $userId, $otpCode, 'profile_update')) {
+        echo json_encode(['ok' => false, 'msg' => 'Invalid or expired 6-digit verification code. Click "Send Code" first.']);
+        exit;
+    }
+
+    try {
+        $chkU = $pdo->prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id <> ? LIMIT 1");
+        $chkU->execute([$newUsername, $userId]);
+        if ($chkU->fetch()) {
+            echo json_encode(['ok' => false, 'msg' => 'That username is already taken.']);
+            exit;
+        }
+        $chkE = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id <> ? LIMIT 1");
+        $chkE->execute([$newEmail, $userId]);
+        if ($chkE->fetch()) {
+            echo json_encode(['ok' => false, 'msg' => 'That email address is already registered to another account.']);
+            exit;
+        }
+
+        $pdo->prepare("UPDATE users SET username = ?, email = ?, phone = ? WHERE id = ?")
+            ->execute([$newUsername, $newEmail, $newPhone !== '' ? $newPhone : null, $userId]);
+
+        $_SESSION['email']    = $newEmail;
+        $_SESSION['username'] = $newUsername;
+
+        echo json_encode([
+            'ok'       => true,
+            'msg'      => 'Personal details verified and updated.',
+            'username' => $newUsername,
+            'email'    => $newEmail,
+            'phone'    => $newPhone,
+            'initial'  => strtoupper(substr($newUsername, 0, 1) ?: 'U'),
+        ]);
+    } catch (PDOException $e) {
+        echo json_encode(['ok' => false, 'msg' => 'Unable to save personal details right now.']);
+    }
+    exit;
+}
 $pwFlash = null;
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'change_password') {
     $currentPw = (string)($_POST['current_password'] ?? '');

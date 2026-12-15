@@ -33,6 +33,11 @@ if (!$modalLoggedIn):
       <div class="auth-alert" id="authError" role="alert"<?= $modalError === '' ? ' hidden' : '' ?>><?= $esc($modalError) ?></div>
       <div class="auth-info" id="authInfo" role="status" hidden></div>
 
+      <div class="auth-field" id="usernameFieldWrap"<?= $modalMode === 'register' ? '' : ' hidden' ?>>
+        <label class="auth-label" for="usernameInput">Username</label>
+        <input type="text" name="username" id="usernameInput" class="auth-input" placeholder="e.g. juandelacruz" minlength="3" maxlength="30" autocomplete="username">
+      </div>
+
       <div class="auth-field">
         <label class="auth-label" for="emailInput">Email Address</label>
         <input type="email" name="email" id="emailInput" class="auth-input" placeholder="name@company.com" value="<?= $esc($modalEmail) ?>" autocomplete="email" required>

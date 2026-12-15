@@ -18,6 +18,8 @@
   const authError = document.getElementById('authError');
   const authInfo = document.getElementById('authInfo');
   const registerOnlyFields = document.getElementById('registerOnlyFields');
+  const usernameFieldWrap = document.getElementById('usernameFieldWrap');
+  const usernameInput = document.getElementById('usernameInput');
   const loginOnlyOptions = document.getElementById('loginOnlyOptions');
   const forgotPasswordBtn = document.getElementById('forgotPasswordBtn');
   const authSwitchNote = document.getElementById('authSwitchNote');
@@ -64,6 +66,8 @@
     modalTitle.textContent = isReg ? 'Create Account' : 'Sign In';
 
     registerOnlyFields.classList.toggle('show', isReg);
+    if (usernameFieldWrap) usernameFieldWrap.hidden = !isReg;
+    if (usernameInput) usernameInput.required = isReg;
     loginOnlyOptions.hidden = isReg;
     passwordInput.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
 
