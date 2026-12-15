@@ -401,13 +401,16 @@
         } else {
           recentInqsWrap.innerHTML =
             '<ul class="pm-list">' +
-            inqs.slice(0, 5).map((iq) =>
-              '<li>' +
+            inqs.slice(0, 5).map((iq) => {
+              const st = iq.status || 'Received';
+              const isAcc = st === 'Accommodated';
+              return '<li>' +
                 '<span class="pm-badge neutral">' + esc(iq.ref) + '</span>' +
                 '<span class="pm-item-text">' + esc(iq.topic) + '</span>' +
+                '<span class="track-status' + (isAcc ? ' done' : '') + '" style="font-size:9px;padding:2px 6px;">' + esc(st) + '</span>' +
                 '<span class="pm-item-date" data-live-ts="' + (iq.ts || 0) + '">' + esc(fmtTs(iq.ts) || iq.shortDate || '') + '</span>' +
-              '</li>'
-            ).join('') +
+              '</li>';
+            }).join('') +
             '</ul>';
         }
       }
@@ -472,13 +475,19 @@
           html += '<p class="pm-empty">No general notifications or inquiry updates right now.</p>';
         } else {
           inqs.slice(0, 10).forEach((iq) => {
+            const st = iq.status || 'Received';
+            const isAcc = st === 'Accommodated';
             html +=
               '<article class="track-card' + (iq.unread ? ' is-unread' : '') + '">' +
                 '<div class="track-head">' +
                   '<span class="pm-badge neutral">' + esc(iq.ref) + ' &middot; ' + esc(iq.channel) + '</span>' +
-                  '<span style="font-size:11px;color:#687178;" data-live-ts="' + (iq.ts || 0) + '">' + esc(fmtTs(iq.ts)) + '</span>' +
+                  '<span class="track-status' + (isAcc ? ' done' : '') + '">' + esc(st) + '</span>' +
                 '</div>' +
                 '<p class="track-summary"><strong>' + esc(iq.topic) + '</strong><br><span style="color:#687178;font-size:12px;">' + esc(iq.preview) + '</span></p>' +
+                '<div class="track-foot">' +
+                  '<span data-live-ts="' + (iq.ts || 0) + '">' + esc(fmtTs(iq.ts)) + '</span>' +
+                  '<span>' + esc(iq.dateLabel) + '</span>' +
+                '</div>' +
               '</article>';
           });
         }

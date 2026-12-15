@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once "auth.php";
 requireAdminGuard($pdo);
+require_once __DIR__ . "/r88_notify_service.php";
 
 const NOTIF_ORDER_DAYS  = 14;
 const NOTIF_ORDER_LIMIT = 20;
@@ -72,6 +73,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notif_flash'] = ['type' => 'ok', 'msg' => 'Notification removed.'];
         }
         header("Location: notification.php");
+        exit;
+    }
+
+    $allowedInqStatuses = ['Received', 'Read', 'Accommodated'];
+    $isAjaxInq = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+
+    if ($pdo && $act === 'update_inquiry_status') {
+        $ok  = false;
+        $msg = 'Invalid request. Please refresh and try again.';
+        $newSt = trim((string)($_POST['inquiry_status'] ?? 'Received'));
+        if (!in_array($newSt, $allowedInqStatuses, true)) $newSt = 'Received';
+
+        if (hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
+            $updId = (int)($_POST['id'] ?? 0);
+            if ($updId > 0) {
+                try {
+                    $pdo->prepare("UPDATE tbl_contact_messages SET inquiry_status = ?, status_updated_at = NOW() WHERE id = ?")
+                        ->execute([$newSt, $updId]);
+                    $nRes = r88NotifyInquiryEvent($pdo, $updId, 'status_updated');
+                    $via  = strtoupper((string)($nRes['channel'] ?? 'email'));
+                    $ok   = true;
+                    $msg  = "Inquiry marked as '{$newSt}' — sender notified via {$via}.";
+                } catch (PDOException $e) {
+                    $msg = 'Unable to update inquiry status right now.';
+                }
+            }
+        }
+        if ($isAjaxInq) {
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate');
+            echo json_encode(['ok' => $ok, 'msg' => $msg, 'status' => $newSt]);
+            exit;
+        }
+        $_SESSION['notif_flash'] = ['type' => $ok ? 'ok' : 'err', 'msg' => $msg];
+        header("Location: notification.php#inquiries");
         exit;
     }
 
@@ -200,7 +236,7 @@ if ($pdo) {
 
         // 3) Customer Email & SMS Inquiries
         $inquiries = $pdo->query(
-            "SELECT id, channel, sender_name, contact_value, topic, message, created_at
+            "SELECT id, channel, sender_name, contact_value, topic, message, inquiry_status, created_at
              FROM tbl_contact_messages
              ORDER BY id DESC
              LIMIT 100"
@@ -278,6 +314,7 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
     <?php if ($flash): ?>
         <div class="adm-flash <?= notifEsc($flash['type']) ?>" role="alert"><?= notifEsc($flash['msg']) ?></div>
     <?php endif; ?>
+    <div class="adm-flash ok" id="liveInqToast" role="status" style="display:none;"></div>
 
     <!-- System Alerts (Orders & Stock) -->
     <section class="adm-card" style="margin-bottom:24px;">
@@ -401,6 +438,7 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
                             <th>Ref &amp; Channel</th>
                             <th>Sender</th>
                             <th>Topic &amp; Message</th>
+                            <th>Status</th>
                             <th>Received</th>
                             <th>Actions</th>
                         </tr>
@@ -427,7 +465,21 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
                             </td>
                             <td>
                                 <strong><?= notifEsc($inq['topic']) ?></strong>
-                                <div class="adm-sub" style="white-space:normal;max-width:460px;"><?= notifEsc($inq['message']) ?></div>
+                                <div class="adm-sub" style="white-space:normal;max-width:420px;"><?= notifEsc($inq['message']) ?></div>
+                            </td>
+                            <td class="adm-nowrap">
+                                <?php $inqSt = trim((string)($inq['inquiry_status'] ?? 'Received')) ?: 'Received'; ?>
+                                <form method="post" action="notification.php" class="adm-status-form" style="margin:0;">
+                                    <input type="hidden" name="csrf" value="<?= notifEsc($_SESSION['csrf']) ?>">
+                                    <input type="hidden" name="action" value="update_inquiry_status">
+                                    <input type="hidden" name="id" value="<?= (int)$inq['id'] ?>">
+                                    <select name="inquiry_status" class="adm-status-select adm-inq-status" data-prev-status="<?= notifEsc($inqSt) ?>" aria-label="Status for <?= notifEsc($ref) ?>">
+                                        <?php foreach (['Received', 'Read', 'Accommodated'] as $opt): ?>
+                                            <option value="<?= notifEsc($opt) ?>"<?= $inqSt === $opt ? ' selected' : '' ?>><?= notifEsc($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <span class="adm-status-saved" hidden>Notified</span>
+                                </form>
                             </td>
                             <td class="adm-nowrap">
                                 <strong data-live-ts="<?= $ts ?>"><?= notifEsc(timeAgo((string)$inq['created_at'])) ?></strong>
@@ -513,6 +565,54 @@ $unreadCount = count(array_filter($notifications, fn($n) => $n['unread']));
         });
     });
     if (inqSearch) inqSearch.addEventListener('input', filterInqs);
+
+    // Live AJAX Inquiry Status update (auto-notifies sender via Email/SMS)
+    var inqToast = document.getElementById('liveInqToast');
+    function showInqToast(msg, isErr) {
+        if (!inqToast) return;
+        inqToast.className = 'adm-flash ' + (isErr ? 'err' : 'ok');
+        inqToast.textContent = msg;
+        inqToast.style.display = 'block';
+        clearTimeout(inqToast._t);
+        inqToast._t = setTimeout(function () { inqToast.style.display = 'none'; }, 3800);
+    }
+
+    document.querySelectorAll('.adm-inq-status').forEach(function (sel) {
+        sel.addEventListener('change', async function () {
+            var form = sel.closest('form');
+            var savedBadge = form ? form.querySelector('.adm-status-saved') : null;
+            var prev = sel.getAttribute('data-prev-status') || 'Received';
+            var next = sel.value;
+            var fd = new FormData(form);
+            fd.set('inquiry_status', next);
+            sel.disabled = true;
+            try {
+                var res = await fetch('notification.php', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    body: fd
+                });
+                var data = await res.json();
+                if (data && data.ok) {
+                    sel.setAttribute('data-prev-status', data.status);
+                    showInqToast(data.msg, false);
+                    if (savedBadge) {
+                        savedBadge.hidden = false;
+                        setTimeout(function () { savedBadge.hidden = true; }, 2200);
+                    }
+                } else {
+                    sel.value = prev;
+                    showInqToast((data && data.msg) || 'Unable to update inquiry status.', true);
+                }
+            } catch (e) {
+                sel.value = prev;
+                showInqToast('Connection error — please refresh and try again.', true);
+            } finally {
+                sel.disabled = false;
+            }
+        });
+    });
 })();
 </script>
 

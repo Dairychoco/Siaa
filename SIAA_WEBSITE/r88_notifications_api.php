@@ -199,7 +199,7 @@ if ($email !== '') {
     try {
         $uid = (int)($_SESSION['user_id'] ?? 0);
         $iStmt = $pdo->prepare(
-            "SELECT id, channel, topic, message, created_at
+            "SELECT id, channel, topic, message, inquiry_status, created_at, status_updated_at
              FROM tbl_contact_messages
              WHERE user_id = ? OR LOWER(contact_value) = LOWER(?)
              ORDER BY id DESC
@@ -207,7 +207,9 @@ if ($email !== '') {
         );
         $iStmt->execute([$uid, $email]);
         foreach ($iStmt->fetchAll() as $row) {
-            $ts    = !empty($row['created_at']) ? (int)strtotime((string)$row['created_at']) : 0;
+            $cTs   = !empty($row['created_at']) ? (int)strtotime((string)$row['created_at']) : 0;
+            $uTs   = !empty($row['status_updated_at']) ? (int)strtotime((string)$row['status_updated_at']) : 0;
+            $ts    = max($cTs, $uTs);
             $isNew = $ts > $seenTs;
             if ($isNew) $unread++;
             $inquiries[] = [
@@ -215,6 +217,7 @@ if ($email !== '') {
                 'channel'   => ($row['channel'] ?? 'email') === 'sms' ? 'SMS' : 'Email',
                 'topic'     => (string)$row['topic'],
                 'preview'   => mb_strimwidth((string)$row['message'], 0, 90, '…'),
+                'status'    => trim((string)($row['inquiry_status'] ?? 'Received')) ?: 'Received',
                 'ts'        => $ts,
                 'dateLabel' => $ts ? date('M j, Y · g:i A', $ts) : '',
                 'shortDate' => $ts ? date('M j, Y', $ts) : '',
