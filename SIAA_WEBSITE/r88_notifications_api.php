@@ -103,6 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $rating,
                 $review,
             ]);
+            $_SESSION['last_rate_ts'] = time();
             echo json_encode(['ok' => true, 'msg' => 'Thank you for rating your order!', 'rating' => $rating, 'review' => $review]);
         } catch (PDOException $e) {
             echo json_encode(['ok' => false, 'msg' => 'Unable to save rating right now.']);
