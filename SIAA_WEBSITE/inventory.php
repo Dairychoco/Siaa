@@ -128,7 +128,7 @@ $categories = array_unique(array_merge(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($pageTitle); ?> - R88 TRADING</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" href="favicon.png?v=2">
     <link rel="stylesheet" href="homedbStyle.css?v=<?php echo (int) @filemtime(__DIR__ . '/homedbStyle.css'); ?>">
     <style>
         .stock-add-form { display: flex; align-items: center; gap: 6px; width: max-content; margin: 0; }
