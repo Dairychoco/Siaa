@@ -28,6 +28,7 @@ if [ -n "$MYSQLHOST" ] && [ -n "$MYSQLDATABASE" ] && [ -f /var/www/html/dbtradin
   MYSQL_CMD="mysql --skip-ssl -h $MYSQLHOST -P ${MYSQLPORT:-3306} -u ${MYSQLUSER:-root} -p${MYSQLPASSWORD} $MYSQLDATABASE"
   $MYSQL_CMD -e "UPDATE users SET role = 'admin' WHERE LOWER(email) IN ('mjrpalacol@gmail.com', 'reighvenkieth18@gmail.com');" 2>/dev/null || true
   $MYSQL_CMD -e "ALTER TABLE tbl_orderinfo ADD COLUMN paymentStatus VARCHAR(32) NOT NULL DEFAULT 'Pending' AFTER paymentMethod;" 2>/dev/null || true
+  $MYSQL_CMD -e "ALTER TABLE tbl_orderinfo ADD COLUMN paymongo_session_id VARCHAR(120) NULL AFTER paymentStatus;" 2>/dev/null || true
   $MYSQL_CMD -e "ALTER TABLE tbl_contact_messages ADD COLUMN inquiry_status VARCHAR(32) NOT NULL DEFAULT 'Received' AFTER message;" 2>/dev/null || true
   $MYSQL_CMD -e "ALTER TABLE tbl_contact_messages ADD COLUMN status_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at;" 2>/dev/null || true
   $MYSQL_CMD -e "CREATE TABLE IF NOT EXISTS tbl_user_wallets (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, provider VARCHAR(32) NOT NULL, account_number VARCHAR(30) NOT NULL, linked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uniq_user_provider (user_id, provider)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;" 2>/dev/null || true

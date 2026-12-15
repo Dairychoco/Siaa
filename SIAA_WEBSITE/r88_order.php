@@ -2,6 +2,7 @@
 date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/r88_bootstrap.php';
 require_once __DIR__ . '/r88_notify_service.php';
+require_once __DIR__ . '/r88_paymongo.php';
 
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
@@ -197,6 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                 $upd = $pdo->prepare("UPDATE tbl_inventoryinfo SET itemQuant = ?, itemStats = ? WHERE id = ?");
 
                 $lines = [];
+                $pmItems = [];
                 $stockErrors = [];
                 $grandTotal = 0.0;
                 foreach ($orderItems as $id => $qty) {
@@ -220,6 +222,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     $grandTotal += $lineTotal;
                     $priceTag = $unitPrice > 0 ? ' @ PHP ' . number_format($unitPrice, 2) : '';
                     $lines[] = "{$qty} x {$row['itemName']} (SKU {$row['itemNumber']}){$priceTag}";
+                    $pmItems[] = [
+                        'name'  => (string)$row['itemName'],
+                        'sku'   => (string)$row['itemNumber'],
+                        'qty'   => (int)$qty,
+                        'price' => $unitPrice,
+                    ];
                 }
 
                 if ($stockErrors) {
@@ -239,9 +247,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     }
                     $details .= "\n\nNotes: " . implode(" | ", $metaLines);
 
-                    $nowStr     = date('Y-m-d H:i:s');
-                    $trackToken = bin2hex(random_bytes(8));
-                    $payStatus  = !empty($allowedPayments[$orderOld['paymentMethod']]['wallet']) ? 'Paid (E-Wallet)' : 'Pending (COD)';
+                    $nowStr        = date('Y-m-d H:i:s');
+                    $trackToken    = bin2hex(random_bytes(8));
+                    $isWalletOrder = !empty($allowedPayments[$orderOld['paymentMethod']]['wallet']);
+                    $usePaymongo   = $isWalletOrder && r88PaymongoConfigured();
+                    $payStatus     = $usePaymongo
+                        ? ('Pending Payment (' . $orderOld['paymentMethod'] . ')')
+                        : ($isWalletOrder ? 'Paid (E-Wallet)' : 'Pending (COD)');
                     $stmt = $pdo->prepare(
                         "INSERT INTO tbl_orderinfo (orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, paymentStatus, notifyChannel, contactPhone, trackToken, orderTotal, statusUpdatedAt)
                          VALUES (?, ?, ?, ?, ?, 'Order Received', ?, ?, ?, ?, ?, ?, ?)"
@@ -265,6 +277,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     $pdo->prepare("UPDATE tbl_orderinfo SET orderID = ? WHERE id = ?")->execute([$orderNo, $newId]);
                     $pdo->commit();
                     $_SESSION['last_order_ts'] = time();
+
+                    // Official PayMongo Checkout Session redirect (GCash / Maya / QRPh)
+                    if ($usePaymongo) {
+                        $pmRes = r88PaymongoCreateCheckoutSession([
+                            'orderId'       => $newId,
+                            'orderNo'       => $orderNo,
+                            'trackToken'    => $trackToken,
+                            'orderName'     => $orderOld['orderName'],
+                            'email'         => $orderOld['email'],
+                            'contactPhone'  => $orderOld['contactPhone'],
+                            'paymentMethod' => $orderOld['paymentMethod'],
+                            'grandTotal'    => $grandTotal,
+                            'items'         => $pmItems,
+                        ]);
+                        if (!empty($pmRes['ok']) && !empty($pmRes['checkout_url'])) {
+                            try {
+                                $pdo->prepare("UPDATE tbl_orderinfo SET paymongo_session_id = ? WHERE id = ?")
+                                    ->execute([(string)($pmRes['session_id'] ?? ''), $newId]);
+                            } catch (PDOException $e) {
+                                // Auto-add column if missing, then retry save
+                                try {
+                                    $pdo->exec("ALTER TABLE tbl_orderinfo ADD COLUMN paymongo_session_id VARCHAR(120) NULL AFTER paymentStatus");
+                                    $pdo->prepare("UPDATE tbl_orderinfo SET paymongo_session_id = ? WHERE id = ?")
+                                        ->execute([(string)($pmRes['session_id'] ?? ''), $newId]);
+                                } catch (PDOException $e2) {}
+                            }
+                            header('Location: ' . $pmRes['checkout_url']);
+                            exit;
+                        }
+                    }
 
                     // Dispatch automated Email or SMS notification with live tracker link & real-time timestamp
                     r88NotifyOrderEvent($pdo, $newId, 'placed');
