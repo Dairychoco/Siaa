@@ -39,7 +39,37 @@ $cfg    = $providers[$prov];
 $curUid = (int)($_SESSION['user_id'] ?? 0);
 $acct   = trim((string)($_GET['account'] ?? $_POST['account_number'] ?? ''));
 
-// Auto-fill from previously linked wallet or saved user phone if not provided
+function maskAuthWallet(string $num): string {
+    $d = preg_replace('/\D+/', '', $num);
+    if (strlen($d) < 6) return $num;
+    return substr($d, 0, 2) . str_repeat('•', max(2, strlen($d) - 6)) . substr($d, -4);
+}
+
+// Live polling endpoint for Steam-style PC QR code scan detection
+if (isset($_GET['check_linked']) && $_GET['check_linked'] === '1') {
+    header('Content-Type: application/json; charset=utf-8');
+    $since = (int)($_GET['since'] ?? 0);
+    if ($pdo && $curUid > 0) {
+        try {
+            $st = $pdo->prepare('SELECT account_number, UNIX_TIMESTAMP(linked_at) AS ts FROM tbl_user_wallets WHERE user_id = ? AND provider = ? LIMIT 1');
+            $st->execute([$curUid, $prov]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+            if ($row && (int)$row['ts'] >= $since) {
+                echo json_encode([
+                    'linked'   => true,
+                    'provider' => $prov,
+                    'account'  => $row['account_number'],
+                    'masked'   => maskAuthWallet($row['account_number']),
+                ]);
+                exit;
+            }
+        } catch (PDOException $e) {}
+    }
+    echo json_encode(['linked' => false]);
+    exit;
+}
+
+// Auto-fill from previously linked wallet or saved user phone
 $isCurrentlyLinked = false;
 if ($pdo && $curUid > 0) {
     try {
@@ -62,12 +92,6 @@ $err      = '';
 $linked   = false;
 $unlinked = false;
 $masked   = '';
-
-function maskAuthWallet(string $num): string {
-    $d = preg_replace('/\D+/', '', $num);
-    if (strlen($d) < 6) return $num;
-    return substr($d, 0, 2) . str_repeat('•', max(2, strlen($d) - 6)) . substr($d, -4);
-}
 
 $hasInitialAcct = strlen(preg_replace('/\D+/', '', $acct)) >= 10;
 $displayMasked  = $hasInitialAcct ? maskAuthWallet($acct) : '';
@@ -122,6 +146,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
         }
     }
 }
+
+// Build mobile authorization URL encoded into the Steam-style PC QR code
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+$host   = $_SERVER['HTTP_HOST'] ?? 'r88-website-production.up.railway.app';
+$dir    = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+$mobileAuthUrl = $scheme . '://' . $host . ($dir !== '' ? $dir : '') . '/r88_wallet_auth.php?provider=' . rawurlencode($prov) . '&mode=mobile';
+$qrImgUrl      = 'https://api.qrserver.com/v1/create-qr-code/?size=196x196&margin=8&data=' . rawurlencode($mobileAuthUrl);
+
+$ua          = strtolower((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+$isMobileUA  = (bool)preg_match('/android|iphone|ipad|ipod|mobile|blackberry|iemobile|opera mini/', $ua);
+$forceMobile = (($_GET['mode'] ?? '') === 'mobile') || $isMobileUA || $err !== '' || $isCurrentlyLinked;
+$pollSince   = time();
 ?>
 <!doctype html>
 <html lang="en">
@@ -149,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
     width: 100%;
     background: <?= e($cfg['bg']) ?>;
     color: #ffffff;
-    padding: 28px 20px 84px;
+    padding: 26px 20px 80px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -161,9 +197,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
   }
   .wa-wrap {
     width: 100%;
-    max-width: 400px;
+    max-width: 410px;
     padding: 0 18px 28px;
-    margin-top: -58px;
+    margin-top: -54px;
   }
   .wa-card {
     background: #ffffff;
@@ -175,16 +211,103 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
   .wa-merchant-bar {
     background: #f7f8fa;
     border-bottom: 1px solid #edf0f5;
-    padding: 16px 20px;
+    padding: 15px 20px;
     text-align: center;
     font: 800 15px/1.2 "Manrope", sans-serif;
     letter-spacing: 0.04em;
     color: #2b3440;
     text-transform: uppercase;
   }
-  .wa-body {
-    padding: 24px 22px 26px;
+  .wa-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #f7f8fa;
+    border-bottom: 1px solid #edf0f5;
   }
+  .wa-mode-tab {
+    border: 0;
+    background: transparent;
+    padding: 11px 10px;
+    font: 700 12px "DM Sans", sans-serif;
+    color: #6b7280;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color .15s, border-color .15s;
+  }
+  .wa-mode-tab.active {
+    color: <?= e($cfg['bg']) ?>;
+    border-bottom-color: <?= e($cfg['bg']) ?>;
+    background: #ffffff;
+  }
+  .wa-body {
+    padding: 22px 22px 24px;
+  }
+  /* Steam-style PC QR Scan Panel */
+  .wa-qr-panel {
+    text-align: center;
+  }
+  .wa-qr-title {
+    margin: 0 0 4px;
+    font: 800 16px "Manrope", sans-serif;
+    color: #1c2430;
+  }
+  .wa-qr-sub {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: #5b6572;
+  }
+  .wa-qr-box {
+    position: relative;
+    display: inline-flex;
+    padding: 10px;
+    background: #ffffff;
+    border: 2px solid <?= e($cfg['softBg']) ?>;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    margin-bottom: 12px;
+  }
+  .wa-qr-box img {
+    display: block;
+    width: 184px;
+    height: 184px;
+    border-radius: 6px;
+  }
+  .wa-qr-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: <?= e($cfg['softBg']) ?>;
+    color: <?= e($cfg['linkColor']) ?>;
+    font: 700 12px "DM Sans", sans-serif;
+    margin-bottom: 14px;
+  }
+  .wa-qr-steps {
+    text-align: left;
+    margin: 0 0 16px;
+    padding: 12px 14px 12px 30px;
+    background: #f8fafc;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: #4b5563;
+  }
+  .wa-switch-btn {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1.5px solid <?= e($cfg['bg']) ?>;
+    border-radius: 999px;
+    background: #ffffff;
+    color: <?= e($cfg['bg']) ?>;
+    font: 700 13px "DM Sans", sans-serif;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .wa-switch-btn:hover {
+    background: <?= e($cfg['softBg']) ?>;
+  }
+  /* Mobile App Authorization Panel */
   .wa-access-copy {
     text-align: center;
     font-size: 14px;
@@ -250,7 +373,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
     font-size: 13px;
     line-height: 1.45;
     color: #5b6572;
@@ -289,6 +412,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
   .wa-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+  .wa-unlink-btn {
+    width: 100%;
+    padding: 11px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
+    background: #fff5f5;
+    color: #b91c1c;
+    font: 700 13px "DM Sans", sans-serif;
+    cursor: pointer;
+  }
+  .wa-unlink-btn:hover {
+    background: #fee2e2;
   }
   .wa-cancel-wrap {
     text-align: center;
@@ -343,6 +479,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
   <main class="wa-wrap">
     <div class="wa-card">
       <div class="wa-merchant-bar">R88 TRADING</div>
+
+      <?php if (!$linked && !$unlinked && !$isMobileUA): ?>
+        <div class="wa-mode-tabs" role="tablist">
+          <button type="button" class="wa-mode-tab<?= !$forceMobile ? ' active' : '' ?>" id="tabQrMode" role="tab">
+            Scan QR (PC)
+          </button>
+          <button type="button" class="wa-mode-tab<?= $forceMobile ? ' active' : '' ?>" id="tabMobileMode" role="tab">
+            Mobile Number
+          </button>
+        </div>
+      <?php endif; ?>
 
       <div class="wa-body">
         <?php if ($unlinked): ?>
@@ -406,72 +553,117 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
             }
           </script>
         <?php else: ?>
-          <p class="wa-access-copy">
-            This merchant would like to access your<br>
-            <span class="wa-access-acct">
-              <?= e($prov) ?> account
-              <?php if ($hasInitialAcct && $err === ''): ?>
-                <span id="waMaskedDisplay"><?= e($displayMasked) ?></span>
-                <button type="button" class="wa-change-btn" id="waEditToggle">Change</button>
-              <?php endif; ?>
-            </span>
-          </p>
+          <!-- Steam-Style PC QR Code Authorization Panel -->
+          <div class="wa-qr-panel" id="waQrPanel" <?= $forceMobile ? 'hidden' : '' ?>>
+            <h2 class="wa-qr-title">Scan with your <?= e($prov) ?> App</h2>
+            <p class="wa-qr-sub">Use your phone to securely authorize <strong>R88 Trading</strong></p>
 
-          <?php if ($err !== ''): ?>
-            <div class="wa-err"><?= e($err) ?></div>
-          <?php endif; ?>
-
-          <form method="post" action="r88_wallet_auth.php" id="waAuthForm">
-            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-            <input type="hidden" name="provider" value="<?= e($prov) ?>">
-            <input type="hidden" name="confirm_link" value="1">
-
-            <div class="wa-acct-editor" id="waAcctEditor" <?= ($hasInitialAcct && $err === '') ? 'hidden' : '' ?>>
-              <label for="waAcctInput"><?= e($prov) ?> Mobile Number</label>
-              <input
-                type="tel"
-                id="waAcctInput"
-                name="account_number"
-                value="<?= e($acct) ?>"
-                placeholder="0917 123 4567"
-                maxlength="20"
-                required
-              >
+            <div class="wa-qr-box">
+              <img src="<?= e($qrImgUrl) ?>" alt="Scan QR code with <?= e($prov) ?> app" width="184" height="184">
             </div>
 
-            <div class="wa-notice">
-              By <strong>linking <?= e($prov) ?></strong>, your account will be authorized for your confirmed R88 Trading purchases.
+            <div>
+              <span class="wa-qr-timer">QR expires in <strong id="waQrCountdown">05:00</strong></span>
             </div>
 
-            <label class="wa-terms">
-              <input type="checkbox" name="agree_terms" value="1" id="waAgreeCheck" checked>
-              <span>
-                I have read and understood the
-                <a href="<?= e($cfg['termsUrl']) ?>" target="_blank" rel="noopener noreferrer"><?= e($prov) ?> Terms and Conditions.</a>
+            <ol class="wa-qr-steps">
+              <li>Open the <strong><?= e($prov) ?></strong> app or camera on your mobile phone.</li>
+              <li>Scan this QR code to open the mobile authorization screen.</li>
+              <li>Tap <strong>Authorize</strong> — this PC window updates automatically.</li>
+            </ol>
+
+            <button type="button" class="wa-switch-btn" id="waSwitchToMobile">
+              Or authorize with mobile number &rarr;
+            </button>
+          </div>
+
+          <!-- Mobile App / Direct Number Authorization Panel -->
+          <div id="waMobilePanel" <?= !$forceMobile ? 'hidden' : '' ?>>
+            <p class="wa-access-copy">
+              This merchant would like to access your<br>
+              <span class="wa-access-acct">
+                <?= e($prov) ?> account
+                <?php if ($hasInitialAcct && $err === ''): ?>
+                  <span id="waMaskedDisplay"><?= e($displayMasked) ?></span>
+                  <button type="button" class="wa-change-btn" id="waEditToggle">Change</button>
+                <?php endif; ?>
               </span>
-            </label>
+            </p>
 
-            <button type="submit" class="wa-btn" id="waSubmitBtn">Authorize</button>
-          </form>
+            <?php if ($err !== ''): ?>
+              <div class="wa-err"><?= e($err) ?></div>
+            <?php endif; ?>
 
-          <?php if ($isCurrentlyLinked): ?>
-            <form method="post" action="r88_wallet_auth.php" style="margin-top:10px;">
+            <form method="post" action="r88_wallet_auth.php" id="waAuthForm">
               <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
               <input type="hidden" name="provider" value="<?= e($prov) ?>">
-              <input type="hidden" name="unlink_wallet" value="1">
-              <button type="submit" style="width:100%;padding:11px 16px;border:1px solid #fecaca;border-radius:999px;background:#fff5f5;color:#b91c1c;font:700 13px 'DM Sans',sans-serif;cursor:pointer;">
-                Unlink <?= e($prov) ?> Account
-              </button>
+              <input type="hidden" name="confirm_link" value="1">
+
+              <div class="wa-acct-editor" id="waAcctEditor" <?= ($hasInitialAcct && $err === '') ? 'hidden' : '' ?>>
+                <label for="waAcctInput"><?= e($prov) ?> Mobile Number</label>
+                <input
+                  type="tel"
+                  id="waAcctInput"
+                  name="account_number"
+                  value="<?= e($acct) ?>"
+                  placeholder="0917 123 4567"
+                  maxlength="20"
+                  required
+                >
+              </div>
+
+              <div class="wa-notice">
+                By <strong>linking <?= e($prov) ?></strong>, your account will be authorized for your confirmed R88 Trading purchases.
+              </div>
+
+              <label class="wa-terms">
+                <input type="checkbox" name="agree_terms" value="1" id="waAgreeCheck" checked>
+                <span>
+                  I have read and understood the
+                  <a href="<?= e($cfg['termsUrl']) ?>" target="_blank" rel="noopener noreferrer"><?= e($prov) ?> Terms and Conditions.</a>
+                </span>
+              </label>
+
+              <button type="submit" class="wa-btn" id="waSubmitBtn">Authorize</button>
             </form>
-          <?php endif; ?>
+
+            <?php if ($isCurrentlyLinked): ?>
+              <form method="post" action="r88_wallet_auth.php" style="margin-top:10px;">
+                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                <input type="hidden" name="provider" value="<?= e($prov) ?>">
+                <input type="hidden" name="unlink_wallet" value="1">
+                <button type="submit" class="wa-unlink-btn">
+                  Unlink <?= e($prov) ?> Account
+                </button>
+              </form>
+            <?php endif; ?>
+          </div>
 
           <script>
             (function () {
+              const qrPanel = document.getElementById('waQrPanel');
+              const mobPanel = document.getElementById('waMobilePanel');
+              const tabQr = document.getElementById('tabQrMode');
+              const tabMob = document.getElementById('tabMobileMode');
+              const switchBtn = document.getElementById('waSwitchToMobile');
               const editBtn = document.getElementById('waEditToggle');
               const editor = document.getElementById('waAcctEditor');
               const input = document.getElementById('waAcctInput');
               const agree = document.getElementById('waAgreeCheck');
               const btn = document.getElementById('waSubmitBtn');
+              const countdownEl = document.getElementById('waQrCountdown');
+
+              function setMode(mode) {
+                const isQr = mode === 'qr';
+                if (qrPanel) qrPanel.hidden = !isQr;
+                if (mobPanel) mobPanel.hidden = isQr;
+                if (tabQr) tabQr.classList.toggle('active', isQr);
+                if (tabMob) tabMob.classList.toggle('active', !isQr);
+              }
+
+              if (tabQr) tabQr.addEventListener('click', () => setMode('qr'));
+              if (tabMob) tabMob.addEventListener('click', () => setMode('mobile'));
+              if (switchBtn) switchBtn.addEventListener('click', () => setMode('mobile'));
 
               function syncBtn() {
                 if (!btn) return;
@@ -491,13 +683,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
               if (agree) agree.addEventListener('change', syncBtn);
               if (input) input.addEventListener('input', syncBtn);
               syncBtn();
+
+              // Steam-style 5-minute QR countdown + live poll for phone authorization
+              let secs = 300;
+              const pollSince = <?= (int)$pollSince ?>;
+              const provName = <?= json_encode($prov) ?>;
+
+              if (qrPanel && !qrPanel.hidden && countdownEl) {
+                const timer = setInterval(() => {
+                  secs--;
+                  if (secs <= 0) {
+                    clearInterval(timer);
+                    countdownEl.textContent = 'Expired';
+                    return;
+                  }
+                  const m = String(Math.floor(secs / 60)).padStart(2, '0');
+                  const s = String(secs % 60).padStart(2, '0');
+                  countdownEl.textContent = m + ':' + s;
+                }, 1000);
+
+                const poller = setInterval(async () => {
+                  if (qrPanel.hidden) return;
+                  try {
+                    const res = await fetch('r88_wallet_auth.php?check_linked=1&provider=' + encodeURIComponent(provName) + '&since=' + pollSince, { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data && data.linked) {
+                      clearInterval(poller);
+                      clearInterval(timer);
+                      if (window.opener && !window.opener.closed) {
+                        window.opener.postMessage({
+                          type: 'r88_wallet_linked',
+                          provider: data.provider,
+                          account: data.account,
+                          masked: data.masked
+                        }, window.location.origin);
+                        window.close();
+                      } else {
+                        window.location.href = 'r88_order.php';
+                      }
+                    }
+                  } catch (e) {}
+                }, 2500);
+              }
             })();
           </script>
         <?php endif; ?>
       </div>
     </div>
 
-    <?php if (!$linked): ?>
+    <?php if (!$linked && !$unlinked): ?>
       <div class="wa-cancel-wrap">
         <button type="button" class="wa-cancel-link" onclick="window.close()">Cancel</button>
       </div>
