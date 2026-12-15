@@ -1093,6 +1093,12 @@
   font-weight: 700;
 }
 
+.pm-verify-tag.is-verified {
+  background: #e7f6ed;
+  border-color: #bfe4cd;
+  color: #1f6e43;
+}
+
 .pm-verify-row {
   display: flex;
   gap: 8px;
