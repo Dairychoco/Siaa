@@ -17,6 +17,7 @@ $allowedPayments = [
     'GCash' => [
         'hint'   => 'Link & pay via GCash app',
         'badge'  => 'G',
+        'svg'    => '<svg width="24" height="22" viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="M23.2 8.2A11.5 11.5 0 1 0 23.2 23.8" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/><path d="M19.8 11.9A5.9 5.9 0 1 0 20.6 16.5H15.6" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M25.4 10.6a8.2 8.2 0 0 1 0 10.8" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><path d="M29.4 7.6a12.5 12.5 0 0 1 0 16.8" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>',
         'cls'    => 'gcash',
         'wallet' => true,
         'appUrl' => 'r88_wallet_auth.php?provider=GCash',
@@ -651,7 +652,7 @@ foreach ($orderCategories as $category => $groups) {
                       required
                     >
                     <span class="payment-option-card has-brand">
-                      <span class="pay-brand-ic <?= e($pmCfg['cls']) ?>" aria-hidden="true"><?= e($pmCfg['badge']) ?></span>
+                      <span class="pay-brand-ic <?= e($pmCfg['cls']) ?>" aria-hidden="true"><?= !empty($pmCfg['svg']) ? $pmCfg['svg'] : e($pmCfg['badge']) ?></span>
                       <span class="pay-card-copy">
                         <strong>
                           <?= e($pmLabel) ?>

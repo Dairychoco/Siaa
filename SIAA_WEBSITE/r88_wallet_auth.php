@@ -11,7 +11,7 @@ $providers = [
         'linkColor' => '#0057e7',
         'termsUrl'  => 'https://www.gcash.com/terms-and-conditions',
         'official'  => 'https://www.gcash.com/',
-        'svg'       => '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="12" r="8"/><path d="M11 12h4"/><path d="M18.5 8.5a6.5 6.5 0 0 1 0 7"/><path d="M21 6a10 10 0 0 1 0 12"/></svg>',
+        'svg'       => '<svg width="34" height="30" viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="M23.2 8.2A11.5 11.5 0 1 0 23.2 23.8" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><path d="M19.8 11.9A5.9 5.9 0 1 0 20.6 16.5H15.6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25.4 10.6a8.2 8.2 0 0 1 0 10.8" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M29.4 7.6a12.5 12.5 0 0 1 0 16.8" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/></svg>',
     ],
     'Maya' => [
         'bg'        => '#00b14f',
