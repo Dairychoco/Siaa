@@ -309,8 +309,9 @@
       for (let i = 0; i < 4; i++) {
         bars += '<span class="track-step' + (i <= stepIdx ? ' done' : '') + '"></span>';
       }
+      const tUrl = ord.trackUrl ? esc(ord.trackUrl) : '';
       return (
-        '<article class="track-card' + (ord.unread ? ' is-unread' : '') + '" data-status="' + esc(st) + '">' +
+        '<article class="track-card' + (ord.unread ? ' is-unread' : '') + (tUrl ? ' is-clickable' : '') + '" data-status="' + esc(st) + '"' + (tUrl ? ' data-track-url="' + tUrl + '"' : '') + '>' +
           '<div class="track-head">' +
             '<span class="pm-badge">' + esc(ord.orderID) + '</span>' +
             '<span class="track-status' + (isDone ? ' done' : '') + '">' + esc(st) + '</span>' +
@@ -323,7 +324,7 @@
           '</div>' +
           '<div class="track-foot">' +
             '<span data-live-ts="' + (ord.ts || 0) + '">' + esc(fmtTs(ord.ts)) + '</span>' +
-            '<span>' + esc(ord.dateLabel) + '</span>' +
+            (tUrl ? '<a href="' + tUrl + '" class="track-open-link">Track Status &rsaquo;</a>' : '<span>' + esc(ord.dateLabel) + '</span>') +
           '</div>' +
           (includeRating ? buildRatingSection(ord) : '') +
         '</article>'
@@ -738,6 +739,14 @@
         e.preventDefault();
         hideBellPopup();
         openProfile(null, 'orders', 'All');
+        return;
+      }
+
+      // Clicking any order card in My Orders or Notifications opens its live Order Tracker page
+      const trackCard = e.target.closest('.track-card[data-track-url]');
+      if (trackCard && !e.target.closest('.rate-box') && !e.target.closest('button') && !e.target.closest('a')) {
+        const url = trackCard.getAttribute('data-track-url');
+        if (url) window.location.href = url;
       }
     });
 

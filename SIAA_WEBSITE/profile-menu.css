@@ -345,6 +345,27 @@
   background: #fbf8f1;
 }
 
+.track-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.14s;
+}
+
+.track-card.is-clickable:hover {
+  border-color: #d6a34d;
+  box-shadow: 0 6px 18px rgba(13, 16, 18, 0.08);
+  transform: translateY(-1px);
+}
+
+.track-open-link {
+  color: #a77a31;
+  font: 700 11px "DM Sans", sans-serif;
+  text-decoration: none;
+}
+
+.track-open-link:hover {
+  text-decoration: underline;
+}
+
 .track-head {
   display: flex;
   align-items: center;

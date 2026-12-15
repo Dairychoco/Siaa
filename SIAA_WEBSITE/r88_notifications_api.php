@@ -129,7 +129,7 @@ $statusCounts = [
 if ($email !== '') {
     try {
         $oStmt = $pdo->prepare(
-            "SELECT o.id, o.orderID, o.orderDetails, o.`date`, o.orderStatus, o.paymentMethod, o.orderTotal, o.statusUpdatedAt,
+            "SELECT o.id, o.orderID, o.orderDetails, o.`date`, o.orderStatus, o.paymentMethod, o.orderTotal, o.statusUpdatedAt, o.trackToken,
                     r.rating AS userRating, r.review AS userReview
              FROM tbl_orderinfo o
              LEFT JOIN tbl_order_ratings r ON r.order_id = o.id
@@ -167,6 +167,15 @@ if ($email !== '') {
             $isNewOrderView = $activityTs > $ordersSeenTs;
             if ($isNewOrderView) $ordersUnread++;
 
+            $tTok = trim((string)($row['trackToken'] ?? ''));
+            if ($tTok === '') {
+                $tTok = bin2hex(random_bytes(8));
+                try {
+                    $pdo->prepare("UPDATE tbl_orderinfo SET trackToken = ? WHERE id = ?")->execute([$tTok, (int)$row['id']]);
+                } catch (PDOException $e) {}
+            }
+            $trackUrl = 'r88_track.php?order=' . rawurlencode((string)$row['orderID']) . '&token=' . rawurlencode($tTok);
+
             $orders[] = [
                 'id'            => (int)$row['id'],
                 'orderID'       => (string)$row['orderID'],
@@ -182,6 +191,7 @@ if ($email !== '') {
                 'unread'        => $isNewNotif,
                 'rating'        => (int)($row['userRating'] ?? 0),
                 'review'        => (string)($row['userReview'] ?? ''),
+                'trackUrl'      => $trackUrl,
             ];
         }
     } catch (PDOException $e) {}

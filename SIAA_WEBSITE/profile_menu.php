@@ -43,7 +43,7 @@ if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
     if ($pmEmail !== '') {
         try {
             $oStmt = $pdo->prepare(
-                "SELECT id, orderID, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, statusUpdatedAt
+                "SELECT id, orderID, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, statusUpdatedAt, trackToken
                  FROM tbl_orderinfo
                  WHERE LOWER(email) = LOWER(?)
                  ORDER BY id DESC
@@ -302,8 +302,10 @@ $ttStatuses = [
                 $extra = count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '';
                 $pmMethod = trim((string)($o['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
                 $oTotal = (float)($o['orderTotal'] ?? 0);
+                $tTok   = trim((string)($o['trackToken'] ?? ''));
+                $tUrl   = $tTok !== '' ? ('r88_track.php?order=' . rawurlencode((string)$o['orderID']) . '&token=' . rawurlencode($tTok)) : '';
           ?>
-            <article class="track-card" data-status="<?= $pmEsc($status) ?>">
+            <article class="track-card<?= $tUrl !== '' ? ' is-clickable' : '' ?>" data-status="<?= $pmEsc($status) ?>"<?= $tUrl !== '' ? ' data-track-url="' . $pmEsc($tUrl) . '"' : '' ?>>
               <div class="track-head">
                 <span class="pm-badge"><?= $pmEsc($o['orderID']) ?></span>
                 <span class="track-status<?= $isDone ? ' done' : '' ?>"><?= $pmEsc($status) ?></span>
@@ -320,7 +322,11 @@ $ttStatuses = [
               </div>
               <div class="track-foot">
                 <span data-live-ts="<?= $actTs ?>"><?= $actTs ? $pmEsc(date('M j, Y', $actTs)) : '' ?></span>
-                <span><?= $actTs ? $pmEsc(date('M j, Y · g:i A', $actTs)) : '' ?></span>
+                <?php if ($tUrl !== ''): ?>
+                  <a href="<?= $pmEsc($tUrl) ?>" class="track-open-link">Track Status &rsaquo;</a>
+                <?php else: ?>
+                  <span><?= $actTs ? $pmEsc(date('M j, Y · g:i A', $actTs)) : '' ?></span>
+                <?php endif; ?>
               </div>
             </article>
           <?php endforeach; ?>
