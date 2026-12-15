@@ -762,35 +762,6 @@
       });
     });
 
-    if (pwForm && pwFeedback && pwSubmit) {
-      pwForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        pwFeedback.hidden = true;
-        pwSubmit.disabled = true;
-        pwSubmit.textContent = 'Updating...';
-
-        try {
-          const res = await fetch('r88_profile.php', {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: new FormData(pwForm),
-          });
-          const data = await res.json();
-          pwFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
-          pwFeedback.textContent = data.msg || (data.ok ? 'Password updated.' : 'Unable to update password.');
-          pwFeedback.hidden = false;
-          if (data.ok) pwForm.reset();
-        } catch (err) {
-          pwFeedback.className = 'pm-alert err';
-          pwFeedback.textContent = 'Connection error. Please try again.';
-          pwFeedback.hidden = false;
-        }
-
-        pwSubmit.disabled = false;
-        pwSubmit.textContent = 'Update Password';
-      });
-    }
-
     if (markReadBtn) {
       markReadBtn.addEventListener('click', async () => {
         await markNotifsSeen();
