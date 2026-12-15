@@ -36,8 +36,10 @@
         try {
           const fd = new FormData();
           const csrfInput = detailsForm.querySelector('input[name="csrf"]');
+          const editUserEl = document.getElementById('pmEditUsername');
           fd.append('csrf', csrfInput ? csrfInput.value : '');
           fd.append('action', 'send_verify_code');
+          fd.append('username', editUserEl ? editUserEl.value.trim() : '');
           fd.append('email', editEmailEl ? editEmailEl.value.trim() : '');
           const res = await fetch('r88_profile.php', {
             method: 'POST',

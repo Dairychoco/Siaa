@@ -36,6 +36,10 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         exit;
     }
     $targetEmail = trim((string)($_POST['email'] ?? $profileEmail));
+    $targetUser  = trim((string)($_POST['username'] ?? ''));
+    if ($targetUser === '' || !preg_match('/^[A-Za-z0-9._-]{3,30}$/', $targetUser)) {
+        $targetUser = $profileUsername;
+    }
     if (!filter_var($targetEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($targetEmail) > 255) {
         echo json_encode(['ok' => false, 'msg' => 'Please enter a valid email address to verify.']);
         exit;
@@ -57,7 +61,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
             exit;
         }
 
-        $sent = r88SendVerificationCode($pdo, $userId, 'email', $targetEmail, $profileUsername, 'profile_update');
+        $sent = r88SendVerificationCode($pdo, $userId, 'email', $targetEmail, $targetUser, 'profile_update');
         if (!empty($sent['delivered'])) {
             $msg = "A 6-digit email verification code was sent to {$targetEmail}. Check your inbox or spam folder.";
         } else {
