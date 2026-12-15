@@ -8,10 +8,7 @@ function landingEsc($value): string {
 }
 
 function redirectTargetForRole(?string $role, string $nextPage = ''): string {
-    if ($role === 'admin') {
-        return 'homedb.php';
-    }
-    $allowedNext = ['r88_home.php', 'r88_products.php', 'r88_projects.php', 'r88_order.php', 'r88_profile.php'];
+    $allowedNext = ['r88_home.php', 'r88_products.php', 'r88_projects.php', 'r88_about.php', 'r88_contact.php', 'r88_order.php', 'r88_profile.php'];
     if ($nextPage !== '' && in_array($nextPage, $allowedNext, true)) {
         return $nextPage;
     }

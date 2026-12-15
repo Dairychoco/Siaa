@@ -3,9 +3,9 @@ session_start();
 require_once "db.php";
 require_once "auth.php";
 
-// Send each role to its own page: admin -> homedb.php, everyone else -> siaahome.php
+// Send signed-in users (including admins) to the storefront first; admins can open the Dashboard from their Profile menu
 function redirectByRole(?string $role): void {
-    header("Location: " . ($role === 'admin' ? "homedb.php" : "r88_home.php"));
+    header("Location: r88_home.php");
     exit;
 }
 
