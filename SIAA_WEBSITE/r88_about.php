@@ -85,7 +85,6 @@ $promotions = [
         <span class="section-kicker"><span class="eyebrow-line"></span> WHO WE ARE</span>
         <h2>Guided by <span>performance.</span></h2>
       </div>
-      <p>Every material order and project collaboration at R88 Trading follows our core commitment to quality and client trust.</p>
     </div>
 
     <article class="philosophy-lead">
@@ -136,7 +135,6 @@ $promotions = [
         <span class="section-kicker"><span class="eyebrow-line"></span> PROMOTIONS &amp; HIGHLIGHTS</span>
         <h2>Featured <span>Offers.</span></h2>
       </div>
-      <p>Explore our latest material highlights and promotional offerings for residential and commercial projects.</p>
     </div>
 
     <div class="promo-grid">

@@ -93,7 +93,6 @@ require_once __DIR__ . '/r88_bootstrap.php';
         <span class="section-kicker"><span class="eyebrow-line"></span> CORE MATERIALS</span>
         <h2>Browse by <span>Trade Category.</span></h2>
       </div>
-      <p>Select a material division to inspect available profiles, thicknesses, and current stock counts.</p>
     </div>
 
     <div class="home-cards">
@@ -134,7 +133,6 @@ require_once __DIR__ . '/r88_bootstrap.php';
     <div class="banner-copy">
       <span class="section-kicker">READY TO BUILD</span>
       <h2>Have your material list?<br><span>Submit your order online.</span></h2>
-      <p>Pick your material category, select exact product sizes, and reserve available warehouse stock in minutes.</p>
     </div>
     <?php if ($loggedIn): ?>
       <a class="btn primary banner-btn" href="r88_order.php">Place an Order <span aria-hidden="true">↗</span></a>

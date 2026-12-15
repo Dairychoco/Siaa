@@ -268,7 +268,6 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
     <div class="contact-hero-inner">
       <span class="eyebrow"><span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Contact Us</span>
       <h1>Send us a<br><span>direct message.</span></h1>
-      <p>Choose whether you prefer to reach us via Email or SMS. Our team responds promptly for quotations, stock checks, and project inquiries.</p>
     </div>
   </section>
 
@@ -300,7 +299,6 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
 
     <div class="contact-card">
       <h2>Message R88 Trading</h2>
-      <p>Select your preferred contact channel below and tell us how we can help.</p>
 
       <?php if ($successFlash): ?>
         <div class="contact-notice success" role="status">

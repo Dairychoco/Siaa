@@ -67,7 +67,6 @@ $swatches = [
     <div>
       <span class="eyebrow">R88 Trading Catalogue</span>
       <h1>Construction Materials</h1>
-      <p>Browse live warehouse stock across roofing, architectural glass, and aluminum profiles.</p>
     </div>
     <input type="search" id="productSearch" placeholder="Search SKU or material name..." aria-label="Search products">
   </div>

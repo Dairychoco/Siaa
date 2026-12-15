@@ -272,7 +272,6 @@ foreach ($orderCategories as $category => $groups) {
     <div>
       <span class="eyebrow">R88 Trading Ordering</span>
       <h1>Place an Order</h1>
-      <p>Tap any product to choose size &amp; quantity, order directly or add to cart, and complete your delivery address.</p>
     </div>
   </div>
 

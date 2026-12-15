@@ -233,7 +233,6 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
         <span class="section-kicker"><span class="eyebrow-line"></span> CORE MATERIALS</span>
         <h2>What we <span>stock.</span></h2>
       </div>
-      <p>Select a material division to inspect available profiles, thicknesses, and current stock counts.</p>
     </div>
 
     <div class="home-cards">
@@ -281,7 +280,6 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
         <span class="section-kicker"><span class="eyebrow-line"></span> PLATFORM CAPABILITIES</span>
         <h2>Built for <span>faster operations.</span></h2>
       </div>
-      <p>Better stock control, streamlined ordering, and clear visibility across every project order.</p>
     </div>
 
     <div class="features-grid">
@@ -337,7 +335,6 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
         <span class="section-kicker"><span class="eyebrow-line"></span> FREQUENTLY ASKED QUESTIONS</span>
         <h2>Common <span>questions.</span></h2>
       </div>
-      <p>Quick answers about ordering materials, live stock, custom cuts, and delivery.</p>
     </div>
 
     <div class="faq-grid">
@@ -378,7 +375,6 @@ $orderUrl    = $isAdmin ? 'order.php' : 'r88_order.php';
     <div class="banner-copy">
       <span class="section-kicker">READY TO BUILD</span>
       <h2>Have your material list?<br><span>Submit your order online.</span></h2>
-      <p><?= $loggedIn ? 'Pick your material category, select exact product sizes, and reserve available warehouse stock in minutes.' : 'Browse products freely anytime. Sign in or create an account when you are ready to place an order.' ?></p>
     </div>
     <div class="banner-actions">
       <?php if ($loggedIn): ?>

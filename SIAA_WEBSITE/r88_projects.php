@@ -114,7 +114,6 @@ $projects = [
       <div>
         <span class="eyebrow"><span class="eyebrow-line"></span> R88 Trading <span class="eyebrow-dot">/</span> Portfolio</span>
         <h1>Built with precision.<br><span>Proven on site.</span></h1>
-        <p>Click any project photo below to view the enlarged gallery and project details.</p>
       </div>
       <div class="hero-stats" aria-label="Project highlights">
         <div class="stat-box">
@@ -132,7 +131,6 @@ $projects = [
   <section class="projects-section">
     <div class="section-meta">
       <span class="section-label">FEATURED GALLERY</span>
-      <span class="filter-count">Hover to zoom &bull; Click any photo to enlarge</span>
     </div>
 
     <div class="projects-grid">
