@@ -31,7 +31,7 @@ $order = null;
 if ($pdo && $orderCode !== '' && $token !== '') {
     try {
         $st = $pdo->prepare(
-            "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, notifyChannel, contactPhone, orderTotal, statusUpdatedAt
+            "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, paymentStatus, notifyChannel, contactPhone, orderTotal, statusUpdatedAt
              FROM tbl_orderinfo
              WHERE orderID = ? AND trackToken = ?
              LIMIT 1"
@@ -361,7 +361,10 @@ if ($order) {
         </div>
         <div class="tt-sum-line">
           <span class="k">Payment method</span>
-          <span class="tt-pay-chip"><?= e($order['paymentMethod'] ?: 'Cash on Delivery') ?></span>
+          <span class="tt-pay-chip">
+            <?= e($order['paymentMethod'] ?: 'Cash on Delivery') ?>
+            <?php if (!empty($order['paymentStatus'])): ?> &middot; <?= e($order['paymentStatus']) ?><?php endif; ?>
+          </span>
         </div>
         <?php if ($orderRemarks !== ''): ?>
           <div class="tt-sum-line">

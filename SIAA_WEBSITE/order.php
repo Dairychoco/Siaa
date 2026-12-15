@@ -184,7 +184,7 @@ $statusCounts = [
 if ($pdo) {
     try {
         $rows = $pdo->query(
-            "SELECT o.id, o.orderID, o.orderName, o.email, o.orderDetails, o.`date`, o.orderStatus, o.paymentMethod, o.orderTotal,
+            "SELECT o.id, o.orderID, o.orderName, o.email, o.orderDetails, o.`date`, o.orderStatus, o.paymentMethod, o.paymentStatus, o.orderTotal,
                     r.rating AS userRating, r.review AS userReview
              FROM tbl_orderinfo o
              LEFT JOIN tbl_order_ratings r ON r.order_id = o.id
@@ -387,8 +387,15 @@ $cssVer  = is_file($cssFile) ? filemtime($cssFile) : time();
                                 <?php endif; ?>
                             </td>
                             <td class="adm-nowrap">
+                                <?php
+                                    $oPaySt = trim((string)($ord['paymentStatus'] ?? ''));
+                                    $isPaid = stripos($oPaySt, 'Paid') === 0;
+                                ?>
                                 <strong class="adm-price-val"><?= $oAmt > 0 ? '&#8369;' . number_format($oAmt, 2) : 'Quote' ?></strong>
                                 <span class="adm-pay-tag"><?= ordEsc($oPay) ?></span>
+                                <?php if ($oPaySt !== ''): ?>
+                                    <span class="adm-sub" style="color:<?= $isPaid ? '#1f6e43' : '#8a621c' ?>;font-weight:700;"><?= ordEsc($oPaySt) ?></span>
+                                <?php endif; ?>
                             </td>
                             <td class="adm-nowrap">
                                 <form method="post" action="order.php" class="adm-status-form" style="margin:0;">
