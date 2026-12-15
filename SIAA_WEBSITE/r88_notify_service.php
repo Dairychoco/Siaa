@@ -267,3 +267,71 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
         'sentAt'     => $nowFmt,
     ];
 }
+
+function r88NotifyInquiryEvent(PDO $pdo, int $inqId, string $eventType = 'submitted'): array {
+    $stmt = $pdo->prepare(
+        "SELECT id, channel, sender_name, contact_value, topic, message, inquiry_status, created_at, status_updated_at
+         FROM tbl_contact_messages
+         WHERE id = ?
+         LIMIT 1"
+    );
+    $stmt->execute([$inqId]);
+    $inq = $stmt->fetch();
+    if (!$inq) {
+        return ['ok' => false, 'error' => 'Inquiry not found'];
+    }
+
+    $ref       = sprintf('INQ-%04d', (int)$inq['id']);
+    $channel   = (($inq['channel'] ?? 'email') === 'sms') ? 'sms' : 'email';
+    $recipient = trim((string)($inq['contact_value'] ?? ''));
+    $sender    = trim((string)($inq['sender_name'] ?? 'Valued Client'));
+    $topic     = trim((string)($inq['topic'] ?? 'General Inquiry'));
+    $inqMsg    = trim((string)($inq['message'] ?? ''));
+    $status    = trim((string)($inq['inquiry_status'] ?? 'Received')) ?: 'Received';
+    $nowFmt    = date('M j, Y') . ' | ' . date('g:i A') . ' PHT';
+
+    if ($eventType === 'status_updated') {
+        $subject = "[R88 Trading] Inquiry {$ref} — {$status}";
+        $body    = "Hi {$sender}, your R88 Trading inquiry {$ref} ({$topic}) has been marked as {$status}.\n"
+                 . "Message: {$inqMsg}\nUpdated: {$nowFmt}";
+    } else {
+        $subject = "[R88 Trading] Inquiry Received — {$ref}";
+        $body    = "Hi {$sender}, we received your R88 Trading inquiry ({$ref}).\n"
+                 . "Topic: {$topic}\nMessage: {$inqMsg}\nStatus: {$status}\nReceived: {$nowFmt}";
+    }
+
+    $res = r88CallRailway('/api/inquiry', [
+        'event'          => $eventType,
+        'channel'        => $channel,
+        'to'             => $recipient,
+        'ref'            => $ref,
+        'senderName'     => $sender,
+        'topic'          => $topic,
+        'inquiryMessage' => $inqMsg,
+        'status'         => $status,
+        'timestamp'      => $nowFmt,
+        'subject'        => $subject,
+        'message'        => $body,
+    ]);
+
+    $delivered      = !empty($res['ok']) && !empty($res['response']['delivered']);
+    $providerStatus = $delivered ? ('railway_' . ($res['response']['provider'] ?? 'sent')) : (!empty($res['ok']) ? 'railway_logged' : 'local_logged');
+
+    try {
+        $pdo->prepare(
+            "INSERT INTO tbl_notification_dispatch (order_id, channel, recipient, subject, body, tracker_url, provider_status)
+             VALUES (NULL, ?, ?, ?, ?, NULL, ?)"
+        )->execute([$channel, $recipient, $subject, $body, $providerStatus]);
+    } catch (PDOException $e) {}
+
+    return [
+        'ok'        => true,
+        'delivered' => $delivered,
+        'channel'   => $channel,
+        'recipient' => $recipient,
+        'ref'       => $ref,
+        'status'    => $status,
+        'provider'  => $providerStatus,
+        'sentAt'    => $nowFmt,
+    ];
+}

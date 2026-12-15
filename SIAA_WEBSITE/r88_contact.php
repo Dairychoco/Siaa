@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/r88_bootstrap.php';
+require_once __DIR__ . '/r88_notify_service.php';
 
 // Anti-spam limits
 const CONTACT_COOLDOWN_SEC   = 60;   // 1 message per 60 seconds
@@ -187,7 +188,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_contact'])) {
                     $old['message'],
                     $clientIp,
                 ]);
-                $refNo = sprintf('INQ-%04d', (int)$pdo->lastInsertId());
+                $newInqId = (int)$pdo->lastInsertId();
+                $refNo    = sprintf('INQ-%04d', $newInqId);
+                r88NotifyInquiryEvent($pdo, $newInqId, 'submitted');
             } catch (PDOException $e) {
                 $errors[] = 'Could not save your message right now. Please try again later.';
             }

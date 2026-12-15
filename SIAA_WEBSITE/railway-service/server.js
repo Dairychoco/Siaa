@@ -326,6 +326,92 @@ app.post('/api/notify', requireSecret, async (req, res) => {
   }
 });
 
+app.post('/api/inquiry', requireSecret, async (req, res) => {
+  try {
+    const {
+      event,
+      channel,
+      to,
+      ref,
+      senderName,
+      topic,
+      inquiryMessage,
+      status,
+      timestamp,
+      subject,
+      message,
+    } = req.body || {};
+    if (!to || !message) return res.status(400).json({ ok: false, error: 'Missing recipient or message' });
+
+    if (channel === 'sms') {
+      const result = await sendSms({ to, message });
+      return res.json({ ok: true, channel: 'sms', ...result });
+    }
+
+    const stLower = String(status || 'Received').toLowerCase();
+    const isDone = stLower === 'accommodated';
+    const badgeBg = isDone ? '#e7f6ed' : (stLower === 'read' ? '#e8f1fb' : '#fbf2df');
+    const badgeFg = isDone ? '#1f6e43' : (stLower === 'read' ? '#1d4ed8' : '#8a621c');
+
+    let intro = 'Thank you for reaching out to R88 Trading! We have received your inquiry and logged it for our team.';
+    let title = `Inquiry Received · ${ref || ''}`;
+    if (event === 'status_updated') {
+      if (isDone) {
+        intro = 'Great news! Our team has reviewed and <strong style="color:#1f6e43;">accommodated</strong> your inquiry.';
+        title = `Inquiry Accommodated · ${ref || ''}`;
+      } else if (stLower === 'read') {
+        intro = 'Our team has <strong style="color:#171b1e;">received and read</strong> your inquiry and is preparing your response.';
+        title = `Inquiry Read · ${ref || ''}`;
+      } else {
+        intro = `Your inquiry status is now <strong style="color:#171b1e;">${esc(status || 'Received')}</strong>.`;
+        title = `Inquiry Update · ${ref || ''}`;
+      }
+    }
+
+    const bodyHtml = `
+      <p style="margin:0 0 12px;">Hi <strong style="color:#171b1e;">${esc(senderName || 'Valued Client')}</strong>,</p>
+      <p style="margin:0 0 18px;">${intro}</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf9f6;border:1px solid #eceae4;border-radius:5px;">
+        <tr>
+          <td style="padding:14px 16px;border-bottom:1px solid #eceae4;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="font-size:12px;color:#687178;">Inquiry Reference<br><strong style="font-size:16px;color:#171b1e;">${esc(ref || '')}</strong></td>
+                <td align="right" valign="middle">
+                  <span style="display:inline-block;padding:5px 10px;border-radius:3px;background:${badgeBg};color:${badgeFg};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">${esc(status || 'Received')}</span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:14px 16px;font-size:13px;line-height:1.6;">
+            <div style="margin-bottom:8px;"><strong style="color:#687178;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Topic</strong><br><strong style="color:#171b1e;">${esc(topic || 'General Inquiry')}</strong></div>
+            <div style="margin-bottom:10px;"><strong style="color:#687178;font-size:11px;text-transform:uppercase;letter-spacing:1px;">Your Message</strong><br><span style="color:#3f474d;">${esc(inquiryMessage || '')}</span></div>
+            <div style="font-size:12px;color:#687178;border-top:1px solid #efede7;padding-top:8px;"><strong>Timestamp:</strong> ${esc(timestamp || '')}</div>
+          </td>
+        </tr>
+      </table>`;
+
+    const html = buildEmailShell({
+      kicker: 'R88 TRADING · CUSTOMER INQUIRY',
+      title,
+      bodyHtml,
+      footerNote: 'You received this confirmation because you submitted an inquiry on R88 Trading.',
+    });
+
+    const result = await sendEmail({
+      to,
+      subject: subject || `[R88 Trading] Inquiry ${ref || ''} — ${status || 'Received'}`,
+      text: message,
+      html,
+    });
+    res.json({ ok: true, channel: 'email', ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`R88 Trading Railway Notifier listening on port ${PORT}`);
 });
