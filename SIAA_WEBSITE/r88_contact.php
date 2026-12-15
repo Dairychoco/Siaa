@@ -210,8 +210,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_contact'])) {
             }
 
             $_SESSION['contact_success'] = [
-                'ref'     => $refNo,
-                'channel' => $old['channel'],
+                'ref'       => $refNo,
+                'channel'   => $old['channel'],
+                'recipient' => $contactValue,
+                'topic'     => $old['topic'],
+                'sentAt'    => date('M j, Y') . ' | ' . date('g:i A') . ' PHT',
             ];
             header('Location: r88_contact.php?sent=1');
             exit;
@@ -305,9 +308,18 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
 
       <?php if ($successFlash): ?>
         <div class="contact-notice success" role="status">
-          <strong>Message received!</strong>
-          Reference <strong><?= e($successFlash['ref']) ?></strong> has been logged via
-          <strong><?= $successFlash['channel'] === 'sms' ? 'SMS' : 'Email' ?></strong>. Our team will reply shortly.
+          <div style="margin-bottom:6px;">
+            <strong>Inquiry received!</strong>
+            Reference <strong><?= e($successFlash['ref']) ?></strong> has been logged via
+            <strong><?= $successFlash['channel'] === 'sms' ? 'SMS' : 'Email' ?></strong>.
+          </div>
+          <div style="font-size:12px;line-height:1.6;padding-top:6px;border-top:1px solid rgba(31,110,67,.2);">
+            <div><strong>Recipient:</strong> <?= e($successFlash['recipient'] ?? '') ?></div>
+            <div><strong>Topic:</strong> <?= e($successFlash['topic'] ?? 'General Inquiry') ?> &middot; <strong>Status:</strong> Received</div>
+            <?php if (!empty($successFlash['sentAt'])): ?>
+              <div><strong>Logged:</strong> <?= e($successFlash['sentAt']) ?></div>
+            <?php endif; ?>
+          </div>
         </div>
       <?php endif; ?>
 

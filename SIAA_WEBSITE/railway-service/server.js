@@ -85,30 +85,59 @@ async function sendEmail({ to, subject, text, html }) {
   return { delivered: true, provider: 'smtp' };
 }
 
+function normalizePhPhone(raw) {
+  const d = String(raw || '').replace(/\D+/g, '');
+  if (d.startsWith('09') && d.length === 11) return '63' + d.slice(1);
+  if (d.startsWith('9') && d.length === 10) return '63' + d;
+  return d;
+}
+
 async function sendSms({ to, message }) {
-  const key = process.env.SEMAPHORE_API_KEY || '';
-  if (!key) {
-    console.log('[SMS LOG - Configure SEMAPHORE_API_KEY on Railway]', { to, message });
-    return { delivered: false, provider: 'not_configured' };
+  const normalized = normalizePhPhone(to);
+
+  // 1) Semaphore PH
+  if (process.env.SEMAPHORE_API_KEY) {
+    const params = new URLSearchParams({
+      apikey: process.env.SEMAPHORE_API_KEY,
+      number: normalized,
+      message,
+    });
+    if (process.env.SEMAPHORE_SENDER) {
+      params.set('sendername', process.env.SEMAPHORE_SENDER);
+    }
+    const resp = await fetch('https://api.semaphore.co/api/v4/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+    const data = await resp.text();
+    if (!resp.ok) throw new Error(`Semaphore HTTP ${resp.status}: ${data}`);
+    return { delivered: true, provider: 'semaphore' };
   }
-  const params = new URLSearchParams({
-    apikey: key,
-    number: to,
-    message,
-  });
-  if (process.env.SEMAPHORE_SENDER) {
-    params.set('sendername', process.env.SEMAPHORE_SENDER);
+
+  // 2) PhilSMS (alternative PH SMS gateway)
+  if (process.env.PHILSMS_API_TOKEN) {
+    const resp = await fetch('https://app.philsms.com/api/v3/sms/send', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.PHILSMS_API_TOKEN}`,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({
+        recipient: normalized,
+        sender_id: process.env.PHILSMS_SENDER || 'PhilSMS',
+        type: 'plain',
+        message,
+      }),
+    });
+    const data = await resp.text();
+    if (!resp.ok) throw new Error(`PhilSMS HTTP ${resp.status}: ${data}`);
+    return { delivered: true, provider: 'philsms' };
   }
-  const resp = await fetch('https://api.semaphore.co/api/v4/messages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: params.toString(),
-  });
-  const data = await resp.text();
-  if (!resp.ok) {
-    throw new Error(`Semaphore HTTP ${resp.status}: ${data}`);
-  }
-  return { delivered: true, provider: 'semaphore' };
+
+  console.log('[SMS LOG - Configure SEMAPHORE_API_KEY or PHILSMS_API_TOKEN on Railway]', { to: normalized, message });
+  return { delivered: false, provider: 'not_configured' };
 }
 
 function buildEmailShell({ kicker, title, bodyHtml, footerNote }) {
