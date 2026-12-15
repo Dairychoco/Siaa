@@ -5,30 +5,57 @@ require_once __DIR__ . '/r88_bootstrap.php';
 
 $providers = [
     'GCash' => [
-        'bg'       => '#007dfe',
-        'badge'    => 'G',
-        'tagline'  => 'GCash E-Wallet Authorization',
-        'official' => 'https://www.gcash.com/',
+        'bg'        => '#0057e7',
+        'bgHover'   => '#0047c2',
+        'softBg'    => '#eef3fb',
+        'linkColor' => '#0057e7',
+        'termsUrl'  => 'https://www.gcash.com/terms-and-conditions',
+        'official'  => 'https://www.gcash.com/',
+        'svg'       => '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="12" r="8"/><path d="M11 12h4"/><path d="M18.5 8.5a6.5 6.5 0 0 1 0 7"/><path d="M21 6a10 10 0 0 1 0 12"/></svg>',
     ],
     'Maya' => [
-        'bg'       => '#00b259',
-        'badge'    => 'M',
-        'tagline'  => 'Maya Wallet Authorization',
-        'official' => 'https://www.maya.ph/',
+        'bg'        => '#00b14f',
+        'bgHover'   => '#009643',
+        'softBg'    => '#edf9f2',
+        'linkColor' => '#009643',
+        'termsUrl'  => 'https://www.maya.ph/terms-and-conditions',
+        'official'  => 'https://www.maya.ph/',
+        'svg'       => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15V9l5 4 5-4v6"/></svg>',
     ],
     'ShopeePay' => [
-        'bg'       => '#ee4d2d',
-        'badge'    => 'S',
-        'tagline'  => 'ShopeePay Wallet Authorization',
-        'official' => 'https://shopee.ph/m/shopeepay',
+        'bg'        => '#ee4d2d',
+        'bgHover'   => '#d73c1e',
+        'softBg'    => '#fef1ee',
+        'linkColor' => '#d73c1e',
+        'termsUrl'  => 'https://shopee.ph/docs/3602',
+        'official'  => 'https://shopee.ph/m/shopeepay',
+        'svg'       => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
     ],
 ];
 
 $prov   = trim((string)($_GET['provider'] ?? $_POST['provider'] ?? 'GCash'));
 if (!isset($providers[$prov])) $prov = 'GCash';
 $cfg    = $providers[$prov];
-$acct   = trim((string)($_GET['account'] ?? $_POST['account_number'] ?? ''));
 $curUid = (int)($_SESSION['user_id'] ?? 0);
+$acct   = trim((string)($_GET['account'] ?? $_POST['account_number'] ?? ''));
+
+// Auto-fill from previously linked wallet or saved user phone if not provided
+if ($acct === '' && $pdo && $curUid > 0) {
+    try {
+        $st = $pdo->prepare('SELECT account_number FROM tbl_user_wallets WHERE user_id = ? AND provider = ? LIMIT 1');
+        $st->execute([$curUid, $prov]);
+        $savedWallet = (string)$st->fetchColumn();
+        if ($savedWallet !== '') {
+            $acct = $savedWallet;
+        } else {
+            $st2 = $pdo->prepare('SELECT phone FROM users WHERE id = ? LIMIT 1');
+            $st2->execute([$curUid]);
+            $savedPhone = trim((string)$st2->fetchColumn());
+            if ($savedPhone !== '') $acct = $savedPhone;
+        }
+    } catch (PDOException $e) {}
+}
+
 $err    = '';
 $linked = false;
 $masked = '';
@@ -39,9 +66,14 @@ function maskAuthWallet(string $num): string {
     return substr($d, 0, 2) . str_repeat('•', max(2, strlen($d) - 6)) . substr($d, -4);
 }
 
+$hasInitialAcct = strlen(preg_replace('/\D+/', '', $acct)) >= 10;
+$displayMasked  = $hasInitialAcct ? maskAuthWallet($acct) : '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
     if (!hash_equals($_SESSION['csrf'], (string)($_POST['csrf'] ?? ''))) {
         $err = 'Session expired. Please close this window and try again.';
+    } elseif (empty($_POST['agree_terms'])) {
+        $err = "Please accept the {$prov} Terms and Conditions to authorize.";
     } else {
         $digits = preg_replace('/\D+/', '', $acct);
         if (strlen($digits) < 10 || strlen($digits) > 15) {
@@ -68,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
                 $linked = true;
                 $masked = maskAuthWallet($acct);
             } catch (PDOException $e) {
-                $err = 'Unable to link account right now.';
+                $err = 'Unable to authorize account right now.';
             }
         }
     }
@@ -86,54 +118,239 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #f4f3ef; font-family: "DM Sans", sans-serif; color: #171b1e; }
-  .wa-card { width: 100%; max-width: 420px; background: #ffffff; border: 1px solid #e3e0d7; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 50px rgba(13,16,18,.14); }
-  .wa-head { background: <?= e($cfg['bg']) ?>; color: #ffffff; padding: 22px 24px; display: flex; align-items: center; gap: 14px; }
-  .wa-logo { width: 44px; height: 44px; border-radius: 10px; background: rgba(255,255,255,.22); display: grid; place-items: center; font: 800 22px "Manrope", sans-serif; }
-  .wa-head h1 { margin: 0; font: 800 18px/1.2 "Manrope", sans-serif; }
-  .wa-head p { margin: 3px 0 0; font-size: 12px; opacity: .9; }
-  .wa-body { padding: 22px 24px 24px; }
-  .wa-merchant { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #faf9f6; border: 1px solid #eceae4; border-radius: 6px; margin-bottom: 16px; }
-  .wa-merchant strong { font: 800 14px "Manrope", sans-serif; }
-  .wa-merchant span { font-size: 11px; color: #687178; display: block; }
-  .wa-tag { padding: 3px 8px; border-radius: 3px; background: #171b1e; color: #edc77f; font-size: 10px; font-weight: 700; }
-  .wa-perms { margin: 0 0 18px; padding-left: 18px; font-size: 12px; color: #4d555c; line-height: 1.7; }
-  .wa-field { margin-bottom: 16px; }
-  .wa-field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
-  .wa-field input { width: 100%; padding: 11px 12px; border: 1px solid #d7d4cc; border-radius: 5px; font: 600 15px "DM Sans", sans-serif; }
-  .wa-field input:focus { outline: none; border-color: <?= e($cfg['bg']) ?>; box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
-  .wa-btn { width: 100%; padding: 12px 16px; border: 0; border-radius: 5px; background: <?= e($cfg['bg']) ?>; color: #ffffff; font: 700 14px "DM Sans", sans-serif; cursor: pointer; }
-  .wa-btn:hover { opacity: .92; }
-  .wa-cancel { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid #dedad0; border-radius: 5px; background: #ffffff; color: #555e65; font: 700 12px "DM Sans", sans-serif; cursor: pointer; }
-  .wa-err { margin-bottom: 14px; padding: 10px 12px; background: #fdecec; border: 1px solid #f3c5c5; border-radius: 4px; color: #b42318; font-size: 12px; font-weight: 600; }
-  .wa-ok { text-align: center; padding: 10px 0; }
-  .wa-ok-ic { width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 50%; background: #e7f6ed; color: #1f6e43; display: grid; place-items: center; font-size: 26px; font-weight: 800; }
-  .wa-foot { margin-top: 14px; text-align: center; font-size: 11px; color: #7a8288; }
-  .wa-foot a { color: #555e65; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #f2f4f8;
+    font-family: "DM Sans", sans-serif;
+    color: #2c3540;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .wa-banner {
+    width: 100%;
+    background: <?= e($cfg['bg']) ?>;
+    color: #ffffff;
+    padding: 28px 20px 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .wa-brand-name {
+    font: 800 22px/1 "Manrope", sans-serif;
+    letter-spacing: -0.02em;
+  }
+  .wa-wrap {
+    width: 100%;
+    max-width: 400px;
+    padding: 0 18px 28px;
+    margin-top: -58px;
+  }
+  .wa-card {
+    background: #ffffff;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
+    border: 1px solid rgba(15, 23, 42, 0.05);
+  }
+  .wa-merchant-bar {
+    background: #f7f8fa;
+    border-bottom: 1px solid #edf0f5;
+    padding: 16px 20px;
+    text-align: center;
+    font: 800 15px/1.2 "Manrope", sans-serif;
+    letter-spacing: 0.04em;
+    color: #2b3440;
+    text-transform: uppercase;
+  }
+  .wa-body {
+    padding: 24px 22px 26px;
+  }
+  .wa-access-copy {
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #5b6572;
+    margin: 0 0 18px;
+  }
+  .wa-access-acct {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #1c2430;
+    font-weight: 700;
+  }
+  .wa-change-btn {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: <?= e($cfg['linkColor']) ?>;
+    font: 600 12px "DM Sans", sans-serif;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .wa-acct-editor {
+    margin: 0 0 16px;
+  }
+  .wa-acct-editor label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #46505c;
+    margin-bottom: 6px;
+    text-align: left;
+  }
+  .wa-acct-editor input {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1.5px solid #d5dce6;
+    border-radius: 8px;
+    font: 600 15px "DM Sans", sans-serif;
+    color: #1c2430;
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+  .wa-acct-editor input:focus {
+    outline: none;
+    border-color: <?= e($cfg['bg']) ?>;
+    box-shadow: 0 0 0 3px <?= e($cfg['softBg']) ?>;
+  }
+  .wa-notice {
+    background: <?= e($cfg['softBg']) ?>;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #4b5563;
+    margin-bottom: 20px;
+  }
+  .wa-notice strong {
+    color: #1f2937;
+  }
+  .wa-terms {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 22px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #5b6572;
+    cursor: pointer;
+    user-select: none;
+  }
+  .wa-terms input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    accent-color: <?= e($cfg['bg']) ?>;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .wa-terms a {
+    color: <?= e($cfg['linkColor']) ?>;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  .wa-btn {
+    width: 100%;
+    padding: 14px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: <?= e($cfg['bg']) ?>;
+    color: #ffffff;
+    font: 800 14px/1 "Manrope", sans-serif;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .18s, opacity .18s;
+  }
+  .wa-btn:hover:not(:disabled) {
+    background: <?= e($cfg['bgHover']) ?>;
+  }
+  .wa-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .wa-cancel-wrap {
+    text-align: center;
+    margin-top: 16px;
+  }
+  .wa-cancel-link {
+    border: 0;
+    background: none;
+    color: #6b7280;
+    font: 600 13px "DM Sans", sans-serif;
+    cursor: pointer;
+  }
+  .wa-cancel-link:hover {
+    color: #1f2937;
+    text-decoration: underline;
+  }
+  .wa-err {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .wa-ok {
+    text-align: center;
+    padding: 8px 4px;
+  }
+  .wa-ok-ic {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: #e7f6ed;
+    color: #16a34a;
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+    font-weight: 800;
+  }
 </style>
 </head>
 <body>
-  <div class="wa-card">
-    <div class="wa-head">
-      <div class="wa-logo"><?= e($cfg['badge']) ?></div>
-      <div>
-        <h1><?= e($prov) ?></h1>
-        <p><?= e($cfg['tagline']) ?></p>
-      </div>
-    </div>
+  <header class="wa-banner">
+    <?= $cfg['svg'] ?>
+    <span class="wa-brand-name"><?= e($prov) ?></span>
+  </header>
 
-    <div class="wa-body">
-      <?php if ($linked): ?>
-        <div class="wa-ok">
-          <div class="wa-ok-ic">&#10003;</div>
-          <h2 style="margin:0 0 6px;font:800 18px 'Manrope',sans-serif;"><?= e($prov) ?> Linked!</h2>
-          <p style="margin:0 0 18px;font-size:13px;color:#555e65;">
-            Account <strong><?= e($masked) ?></strong> is now authorized for R88 Trading checkout.
-          </p>
-          <button type="button" class="wa-btn" onclick="finishAndClose()">Return to Checkout</button>
-        </div>
-        <script>
-          function finishAndClose() {
+  <main class="wa-wrap">
+    <div class="wa-card">
+      <div class="wa-merchant-bar">R88 TRADING</div>
+
+      <div class="wa-body">
+        <?php if ($linked): ?>
+          <div class="wa-ok">
+            <div class="wa-ok-ic">&#10003;</div>
+            <h2 style="margin:0 0 8px;font:800 18px 'Manrope',sans-serif;color:#1c2430;"><?= e($prov) ?> Authorized</h2>
+            <p style="margin:0 0 20px;font-size:13.5px;color:#5b6572;line-height:1.5;">
+              Your <?= e($prov) ?> account <strong><?= e($masked) ?></strong> is now linked to <strong>R88 Trading</strong>.
+            </p>
+            <button type="button" class="wa-btn" onclick="finishAndClose()">Return to Checkout</button>
+          </div>
+          <script>
+            function finishAndClose() {
+              if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({
+                  type: 'r88_wallet_linked',
+                  provider: <?= json_encode($prov) ?>,
+                  account: <?= json_encode($acct) ?>,
+                  masked: <?= json_encode($masked) ?>
+                }, window.location.origin);
+                window.close();
+              } else {
+                window.location.href = 'r88_order.php';
+              }
+            }
             if (window.opener && !window.opener.closed) {
               window.opener.postMessage({
                 type: 'r88_wallet_linked',
@@ -141,59 +358,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
                 account: <?= json_encode($acct) ?>,
                 masked: <?= json_encode($masked) ?>
               }, window.location.origin);
-              window.close();
-            } else {
-              window.location.href = 'r88_order.php';
             }
-          }
-          // Notify opener immediately so checkout updates live behind the popup
-          if (window.opener && !window.opener.closed) {
-            window.opener.postMessage({
-              type: 'r88_wallet_linked',
-              provider: <?= json_encode($prov) ?>,
-              account: <?= json_encode($acct) ?>,
-              masked: <?= json_encode($masked) ?>
-            }, window.location.origin);
-          }
-        </script>
-      <?php else: ?>
-        <div class="wa-merchant">
-          <div>
-            <strong>R88 Trading</strong>
-            <span>Verified Construction Supply Merchant</span>
-          </div>
-          <span class="wa-tag">R88</span>
-        </div>
+          </script>
+        <?php else: ?>
+          <p class="wa-access-copy">
+            This merchant would like to access your<br>
+            <span class="wa-access-acct">
+              <?= e($prov) ?> account
+              <?php if ($hasInitialAcct && $err === ''): ?>
+                <span id="waMaskedDisplay"><?= e($displayMasked) ?></span>
+                <button type="button" class="wa-change-btn" id="waEditToggle">Change</button>
+              <?php endif; ?>
+            </span>
+          </p>
 
-        <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#171b1e;">Linking allows R88 Trading to:</p>
-        <ul class="wa-perms">
-          <li>Process your confirmed material order payments via <?= e($prov) ?></li>
-          <li>Attach payment confirmation to your live Order Tracker</li>
-        </ul>
+          <?php if ($err !== ''): ?>
+            <div class="wa-err"><?= e($err) ?></div>
+          <?php endif; ?>
 
-        <?php if ($err !== ''): ?>
-          <div class="wa-err"><?= e($err) ?></div>
+          <form method="post" action="r88_wallet_auth.php" id="waAuthForm">
+            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+            <input type="hidden" name="provider" value="<?= e($prov) ?>">
+            <input type="hidden" name="confirm_link" value="1">
+
+            <div class="wa-acct-editor" id="waAcctEditor" <?= ($hasInitialAcct && $err === '') ? 'hidden' : '' ?>>
+              <label for="waAcctInput"><?= e($prov) ?> Mobile Number</label>
+              <input
+                type="tel"
+                id="waAcctInput"
+                name="account_number"
+                value="<?= e($acct) ?>"
+                placeholder="0917 123 4567"
+                maxlength="20"
+                required
+              >
+            </div>
+
+            <div class="wa-notice">
+              By <strong>linking <?= e($prov) ?></strong>, your account will be authorized for your confirmed R88 Trading purchases.
+            </div>
+
+            <label class="wa-terms">
+              <input type="checkbox" name="agree_terms" value="1" id="waAgreeCheck" checked>
+              <span>
+                I have read and understood the
+                <a href="<?= e($cfg['termsUrl']) ?>" target="_blank" rel="noopener noreferrer"><?= e($prov) ?> Terms and Conditions.</a>
+              </span>
+            </label>
+
+            <button type="submit" class="wa-btn" id="waSubmitBtn">Authorize</button>
+          </form>
+
+          <script>
+            (function () {
+              const editBtn = document.getElementById('waEditToggle');
+              const editor = document.getElementById('waAcctEditor');
+              const input = document.getElementById('waAcctInput');
+              const agree = document.getElementById('waAgreeCheck');
+              const btn = document.getElementById('waSubmitBtn');
+
+              function syncBtn() {
+                if (!btn) return;
+                const digits = input ? input.value.replace(/\D+/g, '') : '';
+                btn.disabled = !(agree && agree.checked && digits.length >= 10);
+              }
+
+              if (editBtn && editor) {
+                editBtn.addEventListener('click', () => {
+                  editor.hidden = !editor.hidden;
+                  if (!editor.hidden && input) {
+                    input.focus();
+                    input.select();
+                  }
+                });
+              }
+              if (agree) agree.addEventListener('change', syncBtn);
+              if (input) input.addEventListener('input', syncBtn);
+              syncBtn();
+            })();
+          </script>
         <?php endif; ?>
-
-        <form method="post" action="r88_wallet_auth.php">
-          <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-          <input type="hidden" name="provider" value="<?= e($prov) ?>">
-          <input type="hidden" name="confirm_link" value="1">
-
-          <div class="wa-field">
-            <label for="waAcctInput"><?= e($prov) ?> Mobile Number</label>
-            <input type="tel" id="waAcctInput" name="account_number" value="<?= e($acct) ?>" placeholder="0917-123-4567" maxlength="20" required autofocus>
-          </div>
-
-          <button type="submit" class="wa-btn">Authorize &amp; Link <?= e($prov) ?></button>
-          <button type="button" class="wa-cancel" onclick="window.close()">Cancel</button>
-        </form>
-
-        <div class="wa-foot">
-          Need the <?= e($prov) ?> app? <a href="<?= e($cfg['official']) ?>" target="_blank" rel="noopener noreferrer">Visit official <?= e($prov) ?> website ↗</a>
-        </div>
-      <?php endif; ?>
+      </div>
     </div>
-  </div>
+
+    <?php if (!$linked): ?>
+      <div class="wa-cancel-wrap">
+        <button type="button" class="wa-cancel-link" onclick="window.close()">Cancel</button>
+      </div>
+    <?php endif; ?>
+  </main>
 </body>
 </html>
