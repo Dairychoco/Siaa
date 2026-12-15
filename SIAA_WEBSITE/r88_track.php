@@ -240,7 +240,7 @@ if ($order) {
 </head>
 <body>
 <header class="site-header">
-  <a class="brand" href="r88_home.php" aria-label="<?= e($siteName) ?> home">
+  <a class="brand" href="landingpage.php" aria-label="<?= e($siteName) ?> landing page">
     <img src="logo.png" alt="<?= e($siteName) ?>">
   </a>
   <nav class="site-nav" aria-label="Main navigation">
