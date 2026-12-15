@@ -485,12 +485,31 @@
     });
   });
 
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== window.location.origin) return;
+    const d = ev.data || {};
+    if (d.type === 'r88_wallet_linked' && d.provider && d.account) {
+      linkedWallets[d.provider] = d.account;
+      const pill = document.querySelector('[data-wallet-pill="' + d.provider + '"]');
+      if (pill) {
+        pill.classList.add('is-linked');
+        pill.textContent = 'Linked ✓ ' + (d.masked || d.account);
+      }
+      if (walletFeedback) {
+        walletFeedback.className = 'wallet-link-feedback ok';
+        walletFeedback.textContent = d.provider + ' account authorized & linked!';
+        walletFeedback.hidden = false;
+      }
+      syncWalletPanel();
+    }
+  });
+
   if (walletTrigger) {
-    walletTrigger.addEventListener('click', async () => {
+    walletTrigger.addEventListener('click', () => {
       const radio = selectedPayRadio();
       if (!radio || radio.getAttribute('data-is-wallet') !== '1') return;
       const prov = radio.value;
-      const appUrl = radio.getAttribute('data-app-url') || '';
+      const baseUrl = radio.getAttribute('data-app-url') || ('r88_wallet_auth.php?provider=' + encodeURIComponent(prov));
       const acct = walletInput ? walletInput.value.trim() : '';
       const digits = acct.replace(/\D+/g, '');
 
@@ -500,52 +519,16 @@
           walletFeedback.textContent = 'Enter a valid ' + prov + ' mobile number (10–15 digits) first.';
           walletFeedback.hidden = false;
         }
+        if (walletInput) walletInput.focus();
         return;
       }
 
-      // Open wallet app / web authorization portal in a new tab
-      if (appUrl) {
-        window.open(appUrl, '_blank', 'noopener,noreferrer');
+      if (walletFeedback) walletFeedback.hidden = true;
+      const authUrl = baseUrl + '&account=' + encodeURIComponent(acct);
+      const pop = window.open(authUrl, 'r88WalletAuth', 'width=460,height=640,noopener=no');
+      if (!pop) {
+        window.location.href = authUrl;
       }
-
-      walletTrigger.disabled = true;
-      walletTrigger.textContent = 'Linking...';
-      try {
-        const csrfEl = document.querySelector('#orderForm input[name="csrf"]');
-        const fd = new FormData();
-        fd.append('action', 'link_wallet');
-        fd.append('csrf', csrfEl ? csrfEl.value : '');
-        fd.append('provider', prov);
-        fd.append('account_number', acct);
-        const res = await fetch('r88_order.php', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (data && data.ok) {
-          linkedWallets[prov] = data.account;
-          const pill = document.querySelector('[data-wallet-pill="' + prov + '"]');
-          if (pill) {
-            pill.classList.add('is-linked');
-            pill.textContent = 'Linked ✓ ' + data.masked;
-          }
-          if (walletFeedback) {
-            walletFeedback.className = 'wallet-link-feedback ok';
-            walletFeedback.textContent = data.msg;
-            walletFeedback.hidden = false;
-          }
-          syncWalletPanel();
-        } else if (walletFeedback) {
-          walletFeedback.className = 'wallet-link-feedback err';
-          walletFeedback.textContent = (data && data.msg) || 'Unable to link account.';
-          walletFeedback.hidden = false;
-        }
-      } catch (err) {
-        if (walletFeedback) {
-          walletFeedback.className = 'wallet-link-feedback err';
-          walletFeedback.textContent = 'Connection error. Please try again.';
-          walletFeedback.hidden = false;
-        }
-      }
-      walletTrigger.disabled = false;
-      syncWalletPanel();
     });
   }
 

@@ -19,21 +19,21 @@ $allowedPayments = [
         'badge'  => 'G',
         'cls'    => 'gcash',
         'wallet' => true,
-        'appUrl' => 'https://m.gcash.com/',
+        'appUrl' => 'r88_wallet_auth.php?provider=GCash',
     ],
     'Maya' => [
         'hint'   => 'Link & pay via Maya app',
         'badge'  => 'M',
         'cls'    => 'maya',
         'wallet' => true,
-        'appUrl' => 'https://www.maya.ph/',
+        'appUrl' => 'r88_wallet_auth.php?provider=Maya',
     ],
     'ShopeePay' => [
         'hint'   => 'Link & pay via ShopeePay app',
         'badge'  => 'S',
         'cls'    => 'shopeepay',
         'wallet' => true,
-        'appUrl' => 'https://shopeepay.ph/',
+        'appUrl' => 'r88_wallet_auth.php?provider=ShopeePay',
     ],
 ];
 
