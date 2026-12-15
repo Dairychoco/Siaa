@@ -1,0 +1,13 @@
+{
+  "name": "r88-trading-railway-notifier",
+  "version": "1.0.0",
+  "description": "Railway microservice for R88 Trading OTP verification and automated Email/SMS order notifications",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "nodemailer": "^6.9.14"
+  }
+}

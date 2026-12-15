@@ -1,0 +1,223 @@
+<?php
+date_default_timezone_set('Asia/Manila');
+require_once __DIR__ . '/r88_notify_config.php';
+
+function r88BaseUrl(): string {
+    if (R88_PUBLIC_BASE_URL !== '') {
+        return rtrim(R88_PUBLIC_BASE_URL, '/');
+    }
+    $https  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+    $scheme = $https ? 'https' : 'http';
+    $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $dir    = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/SIAA_WEBSITE/index.php')), '/');
+    return $scheme . '://' . $host . $dir;
+}
+
+function r88OrderTrackUrl(string $orderID, string $trackToken): string {
+    return r88BaseUrl() . '/r88_track.php?order=' . rawurlencode($orderID) . '&token=' . rawurlencode($trackToken);
+}
+
+function r88CallRailway(string $endpoint, array $payload): array {
+    $base = rtrim(R88_RAILWAY_NOTIFY_URL, '/');
+    if ($base === '') {
+        return ['ok' => false, 'mode' => 'local_fallback', 'error' => 'RAILWAY_NOTIFY_URL not configured'];
+    }
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'mode' => 'local_fallback', 'error' => 'PHP cURL extension unavailable'];
+    }
+
+    $url = $base . '/' . ltrim($endpoint, '/');
+    $ch  = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . R88_RAILWAY_API_SECRET,
+        ],
+        CURLOPT_POSTFIELDS     => json_encode($payload),
+    ]);
+    $raw  = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+
+    if ($raw === false || $code < 200 || $code >= 300) {
+        return ['ok' => false, 'mode' => 'railway_error', 'http' => $code, 'error' => $err ?: ('HTTP ' . $code)];
+    }
+    $decoded = json_decode($raw, true);
+    return ['ok' => true, 'mode' => 'railway', 'response' => $decoded];
+}
+
+function r88SendVerificationCode(PDO $pdo, int $userId, string $channel, string $destination, string $username, string $purpose = 'profile_update'): array {
+    $channel = ($channel === 'sms') ? 'sms' : 'email';
+    $code    = (string)random_int(100000, 999999);
+    $hash    = password_hash($code, PASSWORD_DEFAULT);
+    $expStr  = date('Y-m-d H:i:s', time() + 600); // 10 minutes
+    $nowFmt  = date('M j, Y · g:i A') . ' PHT';
+
+    $pdo->prepare(
+        "INSERT INTO tbl_verification_codes (user_id, channel, destination, code_hash, purpose, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)"
+    )->execute([$userId, $channel, $destination, $hash, $purpose, $expStr]);
+
+    $subject = 'R88 Trading Verification Code: ' . $code;
+    $body    = "Hi {$username}, your R88 Trading verification code is {$code}. It expires in 10 minutes. Requested at {$nowFmt}.";
+
+    $res = r88CallRailway('/api/verify-code', [
+        'channel'     => $channel,
+        'to'          => $destination,
+        'username'    => $username,
+        'code'        => $code,
+        'subject'     => $subject,
+        'message'     => $body,
+        'timestamp'   => $nowFmt,
+        'purpose'     => $purpose,
+    ]);
+
+    $providerStatus = $res['ok'] ? 'railway_sent' : 'local_logged';
+    if (!$res['ok'] && $channel === 'email') {
+        $headers = "From: R88 Trading <no-reply@r88trading.local>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+        if (@mail($destination, $subject, $body, $headers)) {
+            $providerStatus = 'php_mail_sent';
+        }
+    }
+
+    try {
+        $pdo->prepare(
+            "INSERT INTO tbl_notification_dispatch (order_id, channel, recipient, subject, body, tracker_url, provider_status)
+             VALUES (NULL, ?, ?, ?, ?, NULL, ?)"
+        )->execute([$channel, $destination, $subject, $body, $providerStatus]);
+    } catch (PDOException $e) {}
+
+    $out = [
+        'ok'       => true,
+        'channel'  => $channel,
+        'provider' => $providerStatus,
+        'sentAt'   => $nowFmt,
+    ];
+    // When Railway is not yet configured locally, expose the code so localhost testing works seamlessly
+    if (R88_RAILWAY_NOTIFY_URL === '') {
+        $out['demoCode'] = $code;
+    }
+    return $out;
+}
+
+function r88VerifyCode(PDO $pdo, int $userId, string $code, string $purpose = 'profile_update'): bool {
+    $code = preg_replace('/\D+/', '', trim($code));
+    if (strlen($code) !== 6) return false;
+
+    $stmt = $pdo->prepare(
+        "SELECT id, code_hash
+         FROM tbl_verification_codes
+         WHERE user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at >= NOW()
+         ORDER BY id DESC
+         LIMIT 3"
+    );
+    $stmt->execute([$userId, $purpose]);
+    foreach ($stmt->fetchAll() as $row) {
+        if (password_verify($code, (string)$row['code_hash'])) {
+            $pdo->prepare("UPDATE tbl_verification_codes SET used_at = NOW() WHERE id = ?")
+                ->execute([(int)$row['id']]);
+            return true;
+        }
+    }
+    return false;
+}
+
+function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'placed'): array {
+    $stmt = $pdo->prepare(
+        "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, notifyChannel, contactPhone, trackToken
+         FROM tbl_orderinfo
+         WHERE id = ?
+         LIMIT 1"
+    );
+    $stmt->execute([$orderDbId]);
+    $ord = $stmt->fetch();
+    if (!$ord) {
+        return ['ok' => false, 'error' => 'Order not found'];
+    }
+
+    $token = trim((string)($ord['trackToken'] ?? ''));
+    if ($token === '') {
+        $token = bin2hex(random_bytes(8));
+        $pdo->prepare("UPDATE tbl_orderinfo SET trackToken = ? WHERE id = ?")->execute([$token, $orderDbId]);
+    }
+
+    $channel   = (($ord['notifyChannel'] ?? 'email') === 'sms') ? 'sms' : 'email';
+    $phone     = trim((string)($ord['contactPhone'] ?? ''));
+    $email     = trim((string)($ord['email'] ?? ''));
+    $recipient = ($channel === 'sms' && $phone !== '') ? $phone : $email;
+    if ($channel === 'sms' && $phone === '') {
+        $channel = 'email';
+    }
+
+    $statusRaw = trim((string)($ord['orderStatus'] ?? 'Order Received')) ?: 'Order Received';
+    $statusLbl = $statusRaw === 'Ready for Delivery' ? 'To Receive' : ($statusRaw === 'Order Received' ? 'To Confirm' : $statusRaw);
+    $total     = (float)($ord['orderTotal'] ?? 0);
+    $totalStr  = $total > 0 ? 'PHP ' . number_format($total, 2) : 'Quote on review';
+    $payMethod = trim((string)($ord['paymentMethod'] ?? 'Cash on Delivery')) ?: 'Cash on Delivery';
+
+    $itemBlock = explode("\n\nNotes:", trim((string)$ord['orderDetails']))[0];
+    $lines     = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $itemBlock))));
+    $summary   = $lines ? $lines[0] . (count($lines) > 1 ? ' (+' . (count($lines) - 1) . ' more)' : '') : 'Material order';
+
+    $trackUrl  = r88OrderTrackUrl((string)$ord['orderID'], $token);
+    $nowFmt    = date('M j, Y · g:i A') . ' PHT';
+
+    if ($eventType === 'status_updated') {
+        $subject = "[R88 Trading] Order {$ord['orderID']} is now {$statusLbl}";
+        $body    = "Hi {$ord['orderName']}, your R88 Trading order {$ord['orderID']} status is now {$statusLbl}.\n"
+                 . "Items: {$summary}\nTotal: {$totalStr} ({$payMethod})\n"
+                 . "Updated: {$nowFmt}\n"
+                 . "Track live: {$trackUrl}";
+    } else {
+        $subject = "[R88 Trading] Order Confirmation — {$ord['orderID']}";
+        $body    = "Hi {$ord['orderName']}, thank you for ordering from R88 Trading!\n"
+                 . "Order ID: {$ord['orderID']}\nStatus: {$statusLbl}\n"
+                 . "Items: {$summary}\nTotal: {$totalStr} ({$payMethod})\n"
+                 . "Placed: {$nowFmt}\n"
+                 . "Track your order live: {$trackUrl}";
+    }
+
+    $res = r88CallRailway('/api/notify', [
+        'event'       => $eventType,
+        'channel'     => $channel,
+        'to'          => $recipient,
+        'orderID'     => (string)$ord['orderID'],
+        'customer'    => (string)$ord['orderName'],
+        'status'      => $statusLbl,
+        'summary'     => $summary,
+        'total'       => $totalStr,
+        'payment'     => $payMethod,
+        'trackerUrl'  => $trackUrl,
+        'timestamp'   => $nowFmt,
+        'subject'     => $subject,
+        'message'     => $body,
+    ]);
+
+    $providerStatus = $res['ok'] ? 'railway_sent' : 'local_logged';
+    if (!$res['ok'] && $channel === 'email' && $recipient !== '') {
+        $headers = "From: R88 Trading <no-reply@r88trading.local>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+        if (@mail($recipient, $subject, $body, $headers)) {
+            $providerStatus = 'php_mail_sent';
+        }
+    }
+
+    try {
+        $pdo->prepare(
+            "INSERT INTO tbl_notification_dispatch (order_id, channel, recipient, subject, body, tracker_url, provider_status)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        )->execute([$orderDbId, $channel, $recipient, $subject, $body, $trackUrl, $providerStatus]);
+    } catch (PDOException $e) {}
+
+    return [
+        'ok'         => true,
+        'channel'    => $channel,
+        'recipient'  => $recipient,
+        'trackerUrl' => $trackUrl,
+        'provider'   => $providerStatus,
+        'sentAt'     => $nowFmt,
+    ];
+}
