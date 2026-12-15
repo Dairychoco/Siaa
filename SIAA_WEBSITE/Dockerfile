@@ -18,7 +18,7 @@ COPY . /var/www/html/
 RUN rm -rf /var/www/html/railway-service /var/www/html/.vscode /var/www/html/Dockerfile /var/www/html/docker-entrypoint.sh
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
