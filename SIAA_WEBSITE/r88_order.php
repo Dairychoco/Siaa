@@ -41,6 +41,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
         if (!hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''))) {
             $orderErrors[] = "Your session expired. Please reload the page and try again.";
         }
+        $lastOrderTs = (int)($_SESSION['last_order_ts'] ?? 0);
+        if ($lastOrderTs > 0 && (time() - $lastOrderTs) < 20) {
+            $waitOrd = 20 - (time() - $lastOrderTs);
+            $orderErrors[] = "Please wait {$waitOrd} seconds before submitting another order.";
+        }
         if ($orderOld['orderName'] === '' || mb_strlen($orderOld['orderName']) > 255) {
             $orderErrors[] = "Please enter your full name (up to 255 characters).";
         }
@@ -160,6 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                     $orderNo = sprintf('ORD-%04d', $newId);
                     $pdo->prepare("UPDATE tbl_orderinfo SET orderID = ? WHERE id = ?")->execute([$orderNo, $newId]);
                     $pdo->commit();
+                    $_SESSION['last_order_ts'] = time();
 
                     // Dispatch automated Email or SMS notification with live tracker link & real-time timestamp
                     r88NotifyOrderEvent($pdo, $newId, 'placed');

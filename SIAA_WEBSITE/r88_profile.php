@@ -41,11 +41,27 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         exit;
     }
     try {
+        // Anti-spam: 60s cooldown + max 5 codes per hour per user
+        $lastSent = $pdo->prepare("SELECT UNIX_TIMESTAMP(created_at) FROM tbl_verification_codes WHERE user_id = ? ORDER BY id DESC LIMIT 1");
+        $lastSent->execute([$userId]);
+        $lastTs = (int)($lastSent->fetchColumn() ?: 0);
+        if ($lastTs > 0 && (time() - $lastTs) < 60) {
+            $wait = 60 - (time() - $lastTs);
+            echo json_encode(['ok' => false, 'msg' => "Please wait {$wait} seconds before requesting another verification code."]);
+            exit;
+        }
+        $hrCnt = $pdo->prepare("SELECT COUNT(*) FROM tbl_verification_codes WHERE user_id = ? AND created_at >= (NOW() - INTERVAL 1 HOUR)");
+        $hrCnt->execute([$userId]);
+        if ((int)$hrCnt->fetchColumn() >= 5) {
+            echo json_encode(['ok' => false, 'msg' => 'You have reached the hourly limit of 5 verification codes. Please try again later.']);
+            exit;
+        }
+
         $sent = r88SendVerificationCode($pdo, $userId, 'email', $targetEmail, $profileUsername, 'profile_update');
         if (!empty($sent['delivered'])) {
             $msg = "A 6-digit email verification code was sent to {$targetEmail}. Check your inbox or spam folder.";
         } else {
-            $msg = "Verification code for {$targetEmail}: {$sent['demoCode']} (Add RESEND_API_KEY or Gmail SMTP_* on Railway to deliver to Gmail inbox)";
+            $msg = "Verification code ready for {$targetEmail}: {$sent['demoCode']} (valid for 10 minutes).";
         }
         echo json_encode(['ok' => true, 'delivered' => !empty($sent['delivered']), 'msg' => $msg, 'provider' => $sent['provider'], 'sentAt' => $sent['sentAt']]);
     } catch (PDOException $e) {

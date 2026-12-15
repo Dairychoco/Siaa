@@ -647,6 +647,8 @@
         submitRateBtn.disabled = true;
         submitRateBtn.textContent = 'Saving...';
         const fd = new FormData();
+        const csrfField = modal ? modal.querySelector('input[name="csrf"]') : null;
+        if (csrfField) fd.append('csrf', csrfField.value);
         fd.append('action', 'submit_rating');
         fd.append('order_id', String(oid));
         fd.append('rating', String(val));

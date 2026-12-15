@@ -57,6 +57,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     if ($action === 'submit_rating') {
+        $csrfPosted = (string)($_POST['csrf'] ?? '');
+        if (!empty($_SESSION['csrf']) && !hash_equals($_SESSION['csrf'], $csrfPosted)) {
+            echo json_encode(['ok' => false, 'msg' => 'Session expired. Please refresh and try again.']);
+            exit;
+        }
+        $lastRateTs = (int)($_SESSION['last_rate_ts'] ?? 0);
+        if ($lastRateTs > 0 && (time() - $lastRateTs) < 10) {
+            echo json_encode(['ok' => false, 'msg' => 'Please wait a few seconds before submitting another rating.']);
+            exit;
+        }
         $ordId  = (int)($_POST['order_id'] ?? 0);
         $rating = (int)($_POST['rating'] ?? 0);
         $review = trim((string)($_POST['review'] ?? ''));

@@ -48,11 +48,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
     } elseif (!filter_var($authEmail, FILTER_VALIDATE_EMAIL)) {
         $authError = 'Please enter a valid email address.';
     } elseif ($authMode === 'register') {
-        if ($authUsername === '') {
+        $regAttempts = array_values(array_filter((array)($_SESSION['reg_attempts'] ?? []), fn($t) => (time() - (int)$t) < 900));
+        $_SESSION['reg_attempts'] = $regAttempts;
+        if (count($regAttempts) >= 3) {
+            $authError = 'Too many registration attempts. Please wait a few minutes before creating another account.';
+        } elseif ($authUsername === '') {
             $authUsername = preg_replace('/[^A-Za-z0-9._-]/', '', explode('@', $authEmail)[0]);
             if (strlen($authUsername) < 3) $authUsername = 'user' . random_int(100, 999);
         }
-        if (!preg_match('/^[A-Za-z0-9._-]{3,30}$/', $authUsername)) {
+        if ($authError === '' && !preg_match('/^[A-Za-z0-9._-]{3,30}$/', $authUsername)) {
             $authError = 'Username must be 3–30 characters (letters, numbers, ., _, -).';
         } elseif (
             strlen($password) < 8
@@ -72,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
                     $stmt = $pdo->prepare('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)');
                     $stmt->execute([$authUsername, $authEmail, password_hash($password, PASSWORD_DEFAULT)]);
                     $newId = (int)$pdo->lastInsertId();
+                    $_SESSION['reg_attempts'][] = time();
                     session_regenerate_id(true);
                     $_SESSION['user_id']  = $newId;
                     $_SESSION['username'] = $authUsername;
@@ -92,18 +97,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
             }
         }
     } else {
+        // Brute-force protection: max 5 failed login attempts per 5 minutes
+        $failTs = array_values(array_filter((array)($_SESSION['login_fails'] ?? []), fn($t) => (time() - (int)$t) < 300));
+        $_SESSION['login_fails'] = $failTs;
+        if (count($failTs) >= 5) {
+            $waitSec = max(1, 300 - (time() - (int)$failTs[0]));
+            $authError = "Too many failed login attempts. Please wait {$waitSec} seconds before trying again.";
+        } else {
         try {
-            $stmt = $pdo->prepare('SELECT id, password_hash, role FROM users WHERE email = ?');
+            $stmt = $pdo->prepare('SELECT id, username, password_hash, role FROM users WHERE email = ?');
             $stmt->execute([$authEmail]);
             $user = $stmt->fetch();
             if ($user && password_verify($password, $user['password_hash'])) {
+                unset($_SESSION['login_fails']);
                 session_regenerate_id(true);
                 if (!empty($_POST['remember'])) {
-                    setcookie(session_name(), session_id(), time() + 60 * 60 * 24 * 30, '/', '', false, true);
+                    setcookie(session_name(), session_id(), [
+                        'expires'  => time() + 60 * 60 * 24 * 30,
+                        'path'     => '/',
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                    ]);
                 }
-                $_SESSION['user_id'] = (int)$user['id'];
-                $_SESSION['email']   = $authEmail;
-                $_SESSION['role']    = $user['role'] ?? 'user';
+                $_SESSION['user_id']  = (int)$user['id'];
+                $_SESSION['username'] = (string)($user['username'] ?? '');
+                $_SESSION['email']    = $authEmail;
+                $_SESSION['role']     = $user['role'] ?? 'user';
                 $target = redirectTargetForRole($_SESSION['role'], $authNext);
 
                 if ($isAjax) {
@@ -114,9 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['auth_action'])) {
                 header('Location: ' . $target);
                 exit;
             }
+            $_SESSION['login_fails'][] = time();
             $authError = 'Incorrect email or password.';
         } catch (PDOException $e) {
             $authError = 'Unable to sign in right now. Please try again.';
+        }
         }
     }
 
