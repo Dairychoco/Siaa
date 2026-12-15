@@ -1078,6 +1078,37 @@
   letter-spacing: 0.08em;
 }
 
+.pm-details-card {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #eceae4;
+}
+
+.pm-verify-tag {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #fbf2df;
+  border: 1px solid #e7cf9d;
+  color: #8a621c;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pm-verify-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pm-verify-row select {
+  flex: 1;
+  padding: 9px 10px;
+  border: 1px solid #d9d6ce;
+  border-radius: 3px;
+  background: #fcfcfa;
+  color: #171b1e;
+  font: 600 12px "DM Sans", sans-serif;
+}
+
 /* Customer Order Star Rating UI */
 .rate-box {
   margin-top: 10px;

@@ -6,13 +6,15 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$pmUserId = (int)($_SESSION['user_id'] ?? 0);
-$pmEmail  = trim((string)($_SESSION['email'] ?? $_SESSION['user_email'] ?? ''));
-$pmRole   = trim((string)($_SESSION['role'] ?? 'user'));
-$pmJoined = '';
-$pmOrders = [];
-$pmUnits  = 0;
-$pmInqs   = [];
+$pmUserId   = (int)($_SESSION['user_id'] ?? 0);
+$pmEmail    = trim((string)($_SESSION['email'] ?? $_SESSION['user_email'] ?? ''));
+$pmUsername = trim((string)($_SESSION['username'] ?? ''));
+$pmPhone    = '';
+$pmRole     = trim((string)($_SESSION['role'] ?? 'user'));
+$pmJoined   = '';
+$pmOrders   = [];
+$pmUnits    = 0;
+$pmInqs     = [];
 $pmStatusCounts = [
     'Order Received' => 0,
     'Processing'     => 0,
@@ -24,13 +26,15 @@ $pmOrdersUnread = 0;
 
 if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
     try {
-        $uStmt = $pdo->prepare("SELECT email, role, created_at FROM users WHERE id = ?");
+        $uStmt = $pdo->prepare("SELECT username, email, phone, role, created_at FROM users WHERE id = ?");
         $uStmt->execute([$pmUserId]);
         $uRow = $uStmt->fetch();
         if ($uRow) {
-            $pmEmail  = (string)$uRow['email'];
-            $pmRole   = (string)($uRow['role'] ?: 'user');
-            $pmJoined = (string)($uRow['created_at'] ?? '');
+            $pmEmail    = (string)$uRow['email'];
+            $pmUsername = trim((string)($uRow['username'] ?? '')) ?: explode('@', $pmEmail)[0];
+            $pmPhone    = trim((string)($uRow['phone'] ?? ''));
+            $pmRole     = (string)($uRow['role'] ?: 'user');
+            $pmJoined   = (string)($uRow['created_at'] ?? '');
         }
     } catch (PDOException $e) {}
 
@@ -76,10 +80,11 @@ if ($pmUserId > 0 && isset($pdo) && $pdo instanceof PDO) {
     }
 }
 
+$pmDisplayName = $pmUsername !== '' ? $pmUsername : ($pmEmail !== '' ? explode('@', $pmEmail)[0] : 'Member');
 $pmActiveCount = $pmOrdersUnread;
 $pmIsAdmin     = ($pmRole === 'admin');
 $pmEmailLow    = strtolower($pmEmail);
-$pmInitial     = strtoupper(substr($pmEmail !== '' ? $pmEmail : 'U', 0, 1));
+$pmInitial     = strtoupper(substr($pmDisplayName, 0, 1));
 $pmGravatar    = $pmEmailLow !== '' ? 'https://www.gravatar.com/avatar/' . md5($pmEmailLow) . '?s=96&d=404' : '';
 $pmPalette     = ['#2d5a7b', '#5a4b7a', '#2f6b55', '#8a5a32', '#6b4c5e', '#3a5f58'];
 $pmBgColor     = $pmIsAdmin ? '#171b1e' : $pmPalette[abs(crc32($pmEmailLow ?: 'r88')) % count($pmPalette)];
@@ -137,10 +142,9 @@ $ttStatuses = [
       </div>
       <div class="profile-modal-id">
         <span class="profile-modal-kicker">R88 TRADING ACCOUNT</span>
-        <h2 id="profileModalEmail"><?= $pmEsc($pmEmail ?: 'Signed-in User') ?></h2>
+        <h2 id="profileModalEmail"><?= $pmEsc($pmDisplayName) ?></h2>
         <div class="profile-modal-meta">
           <span class="pm-role-pill <?= $pmIsAdmin ? 'admin' : 'user' ?>"><?= $pmIsAdmin ? 'Administrator' : 'Customer' ?></span>
-          <?php if ($pmUserId > 0): ?><span>Account #<?= $pmUserId ?></span><span>&middot;</span><?php endif; ?>
           <span>Joined <?= $pmEsc($pmJoinedFmt) ?></span>
         </div>
       </div>
@@ -328,6 +332,44 @@ $ttStatuses = [
         <button type="button" class="pm-back-btn" data-pm-back-overview="1">&larr; Back to Overview</button>
         <span class="pm-settings-title">Account Settings</span>
       </div>
+
+      <!-- Personal Details (Editable with OTP Verification) -->
+      <div class="pm-section pm-details-card">
+        <div class="pm-section-head">
+          <h3>Personal Details</h3>
+          <span class="pm-verify-tag">Verification Required</span>
+        </div>
+        <div class="pm-alert" id="pmDetailsFeedback" role="status" hidden></div>
+        <form id="pmDetailsForm" method="post" action="r88_profile.php">
+          <input type="hidden" name="csrf" value="<?= $pmEsc($pmCsrf) ?>">
+          <input type="hidden" name="action" value="update_personal_details">
+          <div class="pm-field">
+            <label for="pmEditUsername">Username</label>
+            <input type="text" id="pmEditUsername" name="username" value="<?= $pmEsc($pmDisplayName) ?>" minlength="3" maxlength="30" required>
+          </div>
+          <div class="pm-field">
+            <label for="pmEditEmail">Email Address</label>
+            <input type="email" id="pmEditEmail" name="email" value="<?= $pmEsc($pmEmail) ?>" maxlength="255" required>
+          </div>
+          <div class="pm-field">
+            <label for="pmEditPhone">Mobile Number <span style="font-weight:400;color:#687178;">(for SMS verification &amp; order alerts)</span></label>
+            <input type="tel" id="pmEditPhone" name="phone" value="<?= $pmEsc($pmPhone) ?>" placeholder="0917-123-4567" maxlength="30">
+          </div>
+          <div class="pm-verify-row">
+            <select id="pmVerifyChannel" name="verify_channel" aria-label="Verification channel">
+              <option value="email">Verify via Email</option>
+              <option value="sms">Verify via SMS</option>
+            </select>
+            <button type="button" class="pm-btn alt" id="pmSendCodeBtn">Send Code</button>
+          </div>
+          <div class="pm-field">
+            <label for="pmVerifyCode">6-Digit Verification Code</label>
+            <input type="text" id="pmVerifyCode" name="verification_code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code" required>
+          </div>
+          <button type="submit" class="pm-btn primary full" id="pmDetailsSubmit">Verify &amp; Save Details</button>
+        </form>
+      </div>
+
       <div class="pm-section">
         <div class="pm-section-head">
           <h3>Change Password</h3>

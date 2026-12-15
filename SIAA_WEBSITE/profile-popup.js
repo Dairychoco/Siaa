@@ -20,6 +20,76 @@
     const pwFeedback = document.getElementById('pmPwFeedback');
     const pwSubmit = document.getElementById('pmPwSubmit');
 
+    const detailsForm = document.getElementById('pmDetailsForm');
+    const detailsFeedback = document.getElementById('pmDetailsFeedback');
+    const detailsSubmit = document.getElementById('pmDetailsSubmit');
+    const sendCodeBtn = document.getElementById('pmSendCodeBtn');
+    const verifyChannelEl = document.getElementById('pmVerifyChannel');
+    const editPhoneEl = document.getElementById('pmEditPhone');
+    const profileHeadingEl = document.getElementById('profileModalEmail');
+
+    if (sendCodeBtn && detailsForm && detailsFeedback) {
+      sendCodeBtn.addEventListener('click', async () => {
+        detailsFeedback.hidden = true;
+        sendCodeBtn.disabled = true;
+        sendCodeBtn.textContent = 'Sending...';
+        try {
+          const fd = new FormData();
+          const csrfInput = detailsForm.querySelector('input[name="csrf"]');
+          fd.append('csrf', csrfInput ? csrfInput.value : '');
+          fd.append('action', 'send_verify_code');
+          fd.append('verify_channel', verifyChannelEl ? verifyChannelEl.value : 'email');
+          fd.append('phone', editPhoneEl ? editPhoneEl.value.trim() : '');
+          const res = await fetch('r88_profile.php', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd,
+          });
+          const data = await res.json();
+          detailsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
+          detailsFeedback.textContent = data.msg || (data.ok ? 'Verification code sent.' : 'Unable to send code.');
+          detailsFeedback.hidden = false;
+        } catch (err) {
+          detailsFeedback.className = 'pm-alert err';
+          detailsFeedback.textContent = 'Connection error. Please try again.';
+          detailsFeedback.hidden = false;
+        }
+        sendCodeBtn.disabled = false;
+        sendCodeBtn.textContent = 'Send Code';
+      });
+    }
+
+    if (detailsForm && detailsFeedback && detailsSubmit) {
+      detailsForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        detailsFeedback.hidden = true;
+        detailsSubmit.disabled = true;
+        detailsSubmit.textContent = 'Verifying...';
+        try {
+          const res = await fetch('r88_profile.php', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: new FormData(detailsForm),
+          });
+          const data = await res.json();
+          detailsFeedback.className = 'pm-alert ' + (data.ok ? 'ok' : 'err');
+          detailsFeedback.textContent = data.msg || (data.ok ? 'Personal details updated.' : 'Unable to save details.');
+          detailsFeedback.hidden = false;
+          if (data.ok) {
+            if (profileHeadingEl && data.username) profileHeadingEl.textContent = data.username;
+            const codeInp = document.getElementById('pmVerifyCode');
+            if (codeInp) codeInp.value = '';
+          }
+        } catch (err) {
+          detailsFeedback.className = 'pm-alert err';
+          detailsFeedback.textContent = 'Connection error. Please try again.';
+          detailsFeedback.hidden = false;
+        }
+        detailsSubmit.disabled = false;
+        detailsSubmit.textContent = 'Verify & Save Details';
+      });
+    }
+
     const ordersListEl = document.getElementById('pmOrdersList');
     const ordersAllPill = document.getElementById('pmOrdersAllPill');
     const ordersTabBadge = document.getElementById('pmOrdersTabBadge');
