@@ -1065,12 +1065,20 @@ button {
 .checkout-field input,
 .checkout-field textarea {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid #d7d4cc;
   border-radius: 3px;
   background: #fcfcfa;
   color: var(--ink);
-  font: 13px "DM Sans", sans-serif;
+  font: 13px/1.5 "DM Sans", sans-serif;
+}
+
+.checkout-field textarea {
+  resize: none;
+  overflow-y: hidden;
+  min-height: 64px;
 }
 
 .checkout-field input:focus,

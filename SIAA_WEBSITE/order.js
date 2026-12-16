@@ -557,5 +557,16 @@
     });
   }
 
+  // Auto-grow checkout textareas (fixed width, no manual resize handle)
+  function autoGrowTextarea(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(64, ta.scrollHeight) + 'px';
+  }
+  document.querySelectorAll('#orderForm textarea').forEach((ta) => {
+    ta.addEventListener('input', () => autoGrowTextarea(ta));
+    autoGrowTextarea(ta);
+  });
+
   renderCart();
 })();

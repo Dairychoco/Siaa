@@ -462,6 +462,10 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
     if (charCount && msgInput) {
       charCount.textContent = msgInput.value.length + ' / 1000';
     }
+    if (msgInput) {
+      msgInput.style.height = 'auto';
+      msgInput.style.height = Math.max(120, msgInput.scrollHeight) + 'px';
+    }
   }
   if (msgInput) {
     msgInput.addEventListener('input', updateCount);
