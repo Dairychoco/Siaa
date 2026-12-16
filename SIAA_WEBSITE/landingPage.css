@@ -265,14 +265,12 @@ button {
   background-size: cover;
   background-position: center 50%;
   opacity: 0;
-  transform: scale(1.02);
-  transition: opacity 1.5s ease-in-out, transform 7s ease-out;
-  will-change: opacity, transform;
+  transition: opacity 1.6s ease-in-out;
+  will-change: opacity;
 }
 
 .hero-slide.is-active {
   opacity: 1;
-  transform: scale(1.07);
 }
 
 .hero-slide.slide-roof {
