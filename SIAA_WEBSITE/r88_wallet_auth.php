@@ -117,8 +117,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
         $err = "Please accept the {$prov} Terms and Conditions to authorize.";
     } else {
         $digits = preg_replace('/\D+/', '', $acct);
-        if (strlen($digits) < 10 || strlen($digits) > 15) {
-            $err = "Please enter a valid {$prov} mobile number (10–15 digits).";
+        if (strlen($digits) !== 11) {
+            $err = "Please enter a valid 11-digit {$prov} mobile number (e.g., 09171234567).";
         } elseif (!$pdo || $curUid < 1) {
             $err = 'Database unavailable. Please try again.';
         } else {
@@ -137,9 +137,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_link'])) {
                     "INSERT INTO tbl_user_wallets (user_id, provider, account_number)
                      VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE account_number = VALUES(account_number), linked_at = CURRENT_TIMESTAMP"
-                )->execute([$curUid, $prov, $acct]);
+                )->execute([$curUid, $prov, $digits]);
+                $acct   = $digits;
                 $linked = true;
-                $masked = maskAuthWallet($acct);
+                $masked = maskAuthWallet($digits);
             } catch (PDOException $e) {
                 $err = 'Unable to authorize account right now.';
             }
@@ -605,9 +606,12 @@ $pollSince   = time();
                   type="tel"
                   id="waAcctInput"
                   name="account_number"
-                  value="<?= e($acct) ?>"
-                  placeholder="0917 123 4567"
-                  maxlength="20"
+                  value="<?= e(substr(preg_replace('/\D+/', '', $acct), 0, 11)) ?>"
+                  placeholder="09171234567"
+                  maxlength="11"
+                  inputmode="numeric"
+                  pattern="[0-9]{11}"
+                  oninput="this.value=this.value.replace(/\D/g,'').slice(0,11)"
                   required
                 >
               </div>
@@ -668,7 +672,7 @@ $pollSince   = time();
               function syncBtn() {
                 if (!btn) return;
                 const digits = input ? input.value.replace(/\D+/g, '') : '';
-                btn.disabled = !(agree && agree.checked && digits.length >= 10);
+                btn.disabled = !(agree && agree.checked && digits.length === 11);
               }
 
               if (editBtn && editor) {
