@@ -58,17 +58,6 @@ $projects = [
         ],
         'summary'  => '',
     ],
-    // Slot 06 — uncomment or replace 'images' once you upload your 6th project photo
-    [
-        'id'       => 'proj-06',
-        'num'      => '06',
-        'title'    => 'PROJECT 06',
-        'location' => '',
-        'images'   => [
-            'pictureSiaa2.jpg',
-        ],
-        'summary'  => '',
-    ],
 ];
 ?>
 <!doctype html>
@@ -77,7 +66,7 @@ $projects = [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#171b1e">
-<title><?= e($siteName) ?> · Projects</title>
+<title><?= e($siteName) ?> Â· Projects</title>
 <link rel="icon" type="image/png" href="favicon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -159,7 +148,7 @@ $projects = [
         </div>
 
         <span class="project-badge">
-          <?= e($p['num']) ?><?= $imgCount > 1 ? ' · ' . $imgCount . ' PHOTOS' : '' ?>
+          <?= e($p['num']) ?><?= $imgCount > 1 ? ' Â· ' . $imgCount . ' PHOTOS' : '' ?>
         </span>
 
         <?php if ($imgCount > 1): ?>
@@ -172,7 +161,7 @@ $projects = [
 
         <div class="photo-overlay">
           <h2><?= e($p['title']) ?></h2>
-          <span class="photo-hint">Click to enlarge ↗</span>
+          <span class="photo-hint">Click to enlarge â†—</span>
         </div>
       </button>
       <?php endforeach; ?>
@@ -186,7 +175,7 @@ $projects = [
       <h2>Planning a roofing, glass,<br><span>or aluminum installation?</span></h2>
       <p>Check real-time warehouse stock or submit your material list directly through our online ordering form.</p>
     </div>
-    <a class="btn primary banner-btn" href="r88_order.php">Place an order <span aria-hidden="true">↗</span></a>
+    <a class="btn primary banner-btn" href="r88_order.php">Place an order <span aria-hidden="true">â†—</span></a>
   </section>
 </main>
 
@@ -251,7 +240,7 @@ $projects = [
     modalImg.src = images[0] || '';
     modalImg.alt = card.dataset.title || '';
     modalBadge.textContent = images.length > 1
-      ? card.dataset.num + ' · 1 / ' + images.length
+      ? card.dataset.num + ' Â· 1 / ' + images.length
       : card.dataset.num;
 
     modalLoc.textContent   = card.dataset.location || 'R88 TRADING PROJECT';
@@ -285,7 +274,7 @@ $projects = [
       function setModalSlide(idx) {
         currentIdx = idx;
         modalImg.src = images[currentIdx];
-        modalBadge.textContent = card.dataset.num + ' · ' + (currentIdx + 1) + ' / ' + images.length;
+        modalBadge.textContent = card.dataset.num + ' Â· ' + (currentIdx + 1) + ' / ' + images.length;
         modalDots.querySelectorAll('.modal-dot').forEach((d, i) => {
           d.classList.toggle('is-active', i === currentIdx);
         });
