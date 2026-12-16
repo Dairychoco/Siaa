@@ -243,10 +243,74 @@ button {
 .hero-image {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(23, 27, 30, 0.96) 0%, rgba(23, 27, 30, 0.84) 42%, rgba(23, 27, 30, 0.34) 100%),
-    url("pictureSiaa2.jpg") center 54%/cover;
-  transform: scale(1.015);
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.hero-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(90deg, rgba(23, 27, 30, 0.96) 0%, rgba(23, 27, 30, 0.84) 42%, rgba(23, 27, 30, 0.34) 100%);
+  pointer-events: none;
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 54%;
+  opacity: 0;
+  transform: scale(1.02);
+  animation: r88HeroSlideshow 21s infinite ease-in-out;
+  will-change: opacity, transform;
+}
+
+.hero-slide.slide-roof {
+  background-image: url("pictureSiaa2.jpg");
+  animation-delay: 0s;
+}
+
+.hero-slide.slide-glass {
+  background-image: url("pictureSiaa.jpg");
+  animation-delay: 7s;
+}
+
+.hero-slide.slide-aluminum {
+  background-image: url("pictureSiaa3.jpg");
+  animation-delay: 14s;
+}
+
+@keyframes r88HeroSlideshow {
+  0% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  8% {
+    opacity: 1;
+  }
+  33% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  42% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide {
+    animation: none;
+  }
+  .hero-slide.slide-roof {
+    opacity: 1;
+  }
 }
 
 .hero-grid {

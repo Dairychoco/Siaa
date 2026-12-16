@@ -206,7 +206,11 @@ $orderUrl    = 'r88_order.php';
 
 <main class="home-page">
   <section class="hero">
-    <div class="hero-image" aria-hidden="true"></div>
+    <div class="hero-image" aria-hidden="true">
+      <div class="hero-slide slide-roof"></div>
+      <div class="hero-slide slide-glass"></div>
+      <div class="hero-slide slide-aluminum"></div>
+    </div>
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
       <span class="eyebrow">
