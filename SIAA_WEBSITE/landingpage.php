@@ -207,9 +207,12 @@ $orderUrl    = 'r88_order.php';
 <main class="home-page">
   <section class="hero">
     <div class="hero-image" aria-hidden="true">
-      <div class="hero-slide slide-roof is-active"></div>
-      <div class="hero-slide slide-glass"></div>
-      <div class="hero-slide slide-aluminum"></div>
+      <div class="hero-track">
+        <div class="hero-slide slide-roof"></div>
+        <div class="hero-slide slide-glass"></div>
+        <div class="hero-slide slide-aluminum"></div>
+        <div class="hero-slide slide-roof" aria-hidden="true"></div>
+      </div>
     </div>
     <div class="hero-grid" aria-hidden="true"></div>
     <div class="hero-copy">
@@ -239,21 +242,50 @@ $orderUrl    = 'r88_order.php';
   </section>
   <script>
     (function () {
-      const slides = document.querySelectorAll('.hero .hero-slide');
+      const track = document.querySelector('.hero .hero-track');
       const dots = document.querySelectorAll('.hero .hero-dot');
-      if (slides.length < 2) return;
+      const total = dots.length;
+      if (!track || total < 2) return;
       let idx = 0;
       let timer = null;
-      function show(i) {
-        idx = (i + slides.length) % slides.length;
-        slides.forEach((s, n) => s.classList.toggle('is-active', n === idx));
-        dots.forEach((d, n) => d.classList.toggle('is-active', n === idx));
+      let sliding = false;
+
+      function updateDots(n) {
+        const active = ((n % total) + total) % total;
+        dots.forEach((d, i) => d.classList.toggle('is-active', i === active));
       }
+
+      function goTo(n, instant) {
+        idx = n;
+        track.style.transition = instant ? 'none' : 'transform 1.15s cubic-bezier(0.22, 1, 0.36, 1)';
+        track.style.transform = 'translateX(-' + (idx * 100) + '%)';
+        updateDots(idx);
+      }
+
+      track.addEventListener('transitionend', () => {
+        sliding = false;
+        if (idx >= total) {
+          goTo(0, true);
+        }
+      });
+
+      function next() {
+        if (sliding) return;
+        sliding = true;
+        goTo(idx + 1, false);
+      }
+
       function start() {
         clearInterval(timer);
-        timer = setInterval(() => show(idx + 1), 6000);
+        timer = setInterval(next, 5500);
       }
-      dots.forEach((d, n) => d.addEventListener('click', () => { show(n); start(); }));
+
+      dots.forEach((d, n) => d.addEventListener('click', () => {
+        sliding = false;
+        goTo(n, false);
+        start();
+      }));
+
       start();
     })();
   </script>
