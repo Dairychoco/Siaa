@@ -674,7 +674,7 @@ foreach ($orderCategories as $category => $groups) {
 
             <div class="checkout-field">
               <label for="orderAddressInput">Delivery Address</label>
-              <textarea id="orderAddressInput" name="deliveryAddress" rows="2" required minlength="8" maxlength="400" placeholder="House/Bldg No., Street, Barangay, City, Province"><?= e($orderOld['deliveryAddress']) ?></textarea>
+              <textarea id="orderAddressInput" name="deliveryAddress" rows="2" required minlength="8" maxlength="400" style="resize:none;overflow-y:hidden;" oninput="this.style.height='auto';this.style.height=Math.max(64,this.scrollHeight)+'px';" placeholder="House/Bldg No., Street, Barangay, City, Province"><?= e($orderOld['deliveryAddress']) ?></textarea>
             </div>
 
             <div class="checkout-field">
@@ -738,7 +738,7 @@ foreach ($orderCategories as $category => $groups) {
 
             <div class="checkout-field">
               <label for="orderNotesInput">Order Notes <span class="optional">(optional)</span></label>
-              <textarea id="orderNotesInput" name="orderNotes" rows="2" maxlength="500" placeholder="Preferred delivery schedule, custom cut instructions..."><?= e($orderOld['orderNotes']) ?></textarea>
+              <textarea id="orderNotesInput" name="orderNotes" rows="2" maxlength="500" style="resize:none;overflow-y:hidden;" oninput="this.style.height='auto';this.style.height=Math.max(64,this.scrollHeight)+'px';" placeholder="Preferred delivery schedule, custom cut instructions..."><?= e($orderOld['orderNotes']) ?></textarea>
             </div>
 
             <button class="btn primary checkout-submit" type="submit" id="checkoutSubmitBtn" disabled>

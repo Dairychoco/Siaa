@@ -1076,8 +1076,8 @@ button {
 }
 
 .checkout-field textarea {
-  resize: none;
-  overflow-y: hidden;
+  resize: none !important;
+  overflow-y: hidden !important;
   min-height: 64px;
 }
 
