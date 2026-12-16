@@ -244,7 +244,7 @@ button {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--ink);
+  background: var(--ink) url("pictureSiaa2.jpg") center 54%/cover;
 }
 
 .hero-image::after {
@@ -326,7 +326,7 @@ button {
 
 .hero-copy {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   width: min(790px, 78%);
   padding: 88px clamp(24px, 9vw, 145px) 96px;
 }
