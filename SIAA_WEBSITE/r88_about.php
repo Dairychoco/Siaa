@@ -93,7 +93,7 @@ $promotions = [
     </div>
 
     <article class="philosophy-lead">
-      <span class="pillar-tag">01 / CLIENT SATISFACTION</span>
+      <span class="pillar-tag">CLIENT SATISFACTION</span>
       <h3>Client Satisfaction</h3>
       <p>
         The guiding word for <strong>R88 Trading</strong> is performance. Rendering performance is ultimately measured by the satisfaction of our clients. Our company is committed to superior performance above experience—at <strong>R88 Trading</strong>, we care for every client project from initial concept to completion.
@@ -102,26 +102,26 @@ $promotions = [
 
     <div class="pillar-grid">
       <article class="pillar-card">
-        <span class="pillar-tag">02 / MISSION</span>
+        <span class="pillar-tag">MISSION</span>
         <h3>Our Mission</h3>
         <ul class="mission-list">
           <li>
-            <span class="mission-num">01</span>
+            <span class="mission-num">&bull;</span>
             <span>To strive for service excellence in the pursuit of customer satisfaction and goodwill.</span>
           </li>
           <li>
-            <span class="mission-num">02</span>
+            <span class="mission-num">&bull;</span>
             <span>To provide services with the highest degree of professionalism.</span>
           </li>
           <li>
-            <span class="mission-num">03</span>
+            <span class="mission-num">&bull;</span>
             <span>To align all projects to guidelines defined in equitable and sustained development programs.</span>
           </li>
         </ul>
       </article>
 
       <article class="pillar-card">
-        <span class="pillar-tag">03 / VISION</span>
+        <span class="pillar-tag">VISION</span>
         <h3>Our Vision</h3>
         <p>
           We are committed to giving our clients fast and quality service because we always aim for a long-term business partnership with our clients through our works and services.
