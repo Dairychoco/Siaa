@@ -7,6 +7,7 @@ $footerYear = date('Y');
     <div class="r88-footer-brand">
       <strong>R88 Trading</strong>
       <span>Better Stock Control. Faster Operations. Happier Customers.</span>
+      <span style="display:block;margin-top:4px;font-size:12px;opacity:.82;">Main Branch: Blk 157 Lot 40, Felix Ave., Karangalan Village, Cainta, Rizal</span>
     </div>
 
     <nav class="r88-footer-nav" aria-label="Footer navigation">

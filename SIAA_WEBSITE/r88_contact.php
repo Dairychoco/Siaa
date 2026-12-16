@@ -281,19 +281,28 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
   <section class="contact-shell">
     <aside class="contact-info-stack" aria-label="Contact channels">
       <div class="info-card featured">
-        <span class="info-tag">01 / EMAIL SUPPORT</span>
+        <span class="info-tag">01 / MAIN BRANCH</span>
+        <h2>Main Branch</h2>
+        <p>
+          <strong>Blk 157 Lot 40, Felix Ave., Karangalan Village, Cainta, Rizal</strong><br>
+          <a href="https://www.google.com/maps/search/?api=1&amp;query=Blk+157+Lot+40+Felix+Ave+Karangalan+Village+Cainta+Rizal" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;color:#9a6b1f;font-weight:700;text-decoration:none;">View on Google Maps ↗</a>
+        </p>
+      </div>
+
+      <div class="info-card">
+        <span class="info-tag">02 / EMAIL SUPPORT</span>
         <h2>Email Inquiries</h2>
         <p>Direct email for material lists, drawings, and quotations:<br><strong>R88Trading@gmail.com</strong></p>
       </div>
 
       <div class="info-card">
-        <span class="info-tag">02 / SMS SUPPORT</span>
+        <span class="info-tag">03 / SMS SUPPORT</span>
         <h2>SMS Updates &amp; Inquiries</h2>
         <p>Prefer text messaging? Select the <strong>SMS</strong> option in the form and leave your mobile number so our team can text you back directly.</p>
       </div>
 
       <div class="info-card">
-        <span class="info-tag">03 / FAIR-USE PROTECTION</span>
+        <span class="info-tag">04 / FAIR-USE PROTECTION</span>
         <h2>Anti-Spam Safeguards</h2>
         <p>To keep response times fast and prevent inbox flooding:</p>
         <ul class="spam-policy-list">

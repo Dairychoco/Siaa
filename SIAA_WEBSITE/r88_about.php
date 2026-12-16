@@ -75,6 +75,10 @@ $promotions = [
       <div class="hero-quote">
         <strong>OUR POLICY</strong>
         <p>&ldquo;Customer satisfaction is our policy.&rdquo;</p>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:12.5px;line-height:1.5;color:#d6d4cc;">
+          <strong style="display:block;font-size:10px;letter-spacing:.14em;color:#edc77f;margin-bottom:4px;">MAIN BRANCH</strong>
+          Blk 157 Lot 40, Felix Ave., Karangalan Village, Cainta, Rizal
+        </div>
       </div>
     </div>
   </section>
