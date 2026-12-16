@@ -80,7 +80,7 @@ $catAlias = [
     'roof' => 'Roof', 'roofing' => 'Roof',
     'glass' => 'Glass',
     'aluminum' => 'Aluminum', 'aluminium' => 'Aluminum',
-    'stainless' => 'Stainless',
+    'stainless' => 'Aluminum', 'stainless steel' => 'Aluminum',
 ];
 
 // Match an inventory item name/category to its local product photo in Products/

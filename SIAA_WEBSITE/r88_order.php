@@ -339,7 +339,7 @@ if ($pdo) {
     }
 }
 
-$orderCategories = ['Glass' => [], 'Aluminum' => [], 'Roof' => [], 'Stainless' => []];
+$orderCategories = ['Glass' => [], 'Aluminum' => [], 'Roof' => []];
 $catalogProducts = [];
 
 foreach ($orderable as $product) {
@@ -440,7 +440,7 @@ foreach ($orderCategories as $category => $groups) {
       <span class="step-num">01</span>
       <div>
         <strong>Browse Materials</strong>
-        <small>Filter by Glass, Aluminum, Roof, or Stainless and view live prices.</small>
+        <small>Filter by Glass, Aluminum, or Roof and view live prices.</small>
       </div>
     </div>
     <div class="order-step">
@@ -649,7 +649,7 @@ foreach ($orderCategories as $category => $groups) {
             <strong id="cartTotalVal">&#8369;0.00</strong>
           </div>
 
-          <form method="post" action="r88_order.php" id="orderForm" class="checkout-form">
+          <form method="post" action="r88_order.php" id="orderForm" class="checkout-form" hidden>
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
             <input type="hidden" name="place_order" value="1">
             <div id="orderSelections"></div>

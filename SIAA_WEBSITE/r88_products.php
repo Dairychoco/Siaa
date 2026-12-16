@@ -1,14 +1,14 @@
 <?php
 require_once __DIR__ . '/r88_bootstrap.php';
 
-$productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => [], 'Stainless' => []];
+$productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => []];
 $rawCatParam = strtolower(trim((string)($_GET['category'] ?? '')));
 $catParamMap = [
     'roof'      => 'Roof',
     'roofing'   => 'Roof',
     'glass'     => 'Glass',
     'aluminum'  => 'Aluminum',
-    'stainless' => 'Stainless',
+    'stainless' => 'Aluminum',
 ];
 $initialCat = $catParamMap[$rawCatParam] ?? 'All';
 if ($pdo) {
@@ -86,7 +86,6 @@ $swatches = [
     <button type="button" class="<?= $initialCat === 'Roof' ? 'active' : '' ?>" data-cat="Roof">Roofing</button>
     <button type="button" class="<?= $initialCat === 'Glass' ? 'active' : '' ?>" data-cat="Glass">Glass &amp; Polycarbonate</button>
     <button type="button" class="<?= $initialCat === 'Aluminum' ? 'active' : '' ?>" data-cat="Aluminum">Aluminum</button>
-    <button type="button" class="<?= $initialCat === 'Stainless' ? 'active' : '' ?>" data-cat="Stainless">Stainless</button>
   </div>
 
   <?php

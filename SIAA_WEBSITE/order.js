@@ -293,6 +293,14 @@
       cartDrawerTitle.textContent = directOrderItem ? 'Direct Order Checkout' : 'Your Order Cart';
     }
     if (cartEmpty) cartEmpty.hidden = items.length > 0;
+    const checkoutFormEl = document.getElementById('orderForm');
+    if (checkoutFormEl) {
+      checkoutFormEl.hidden = items.length === 0;
+      checkoutFormEl.querySelectorAll('input, textarea, button, select').forEach((el) => {
+        if (el.id === 'checkoutSubmitBtn') return;
+        el.disabled = items.length === 0;
+      });
+    }
     if (cartTotalBar && cartTotalVal) {
       cartTotalBar.hidden = items.length === 0 || grandTotal <= 0;
       cartTotalVal.textContent = formatPeso(grandTotal);

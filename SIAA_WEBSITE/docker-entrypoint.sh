@@ -32,6 +32,7 @@ if [ -n "$MYSQLHOST" ] && [ -n "$MYSQLDATABASE" ] && [ -f /var/www/html/dbtradin
   $MYSQL_CMD -e "ALTER TABLE tbl_contact_messages ADD COLUMN inquiry_status VARCHAR(32) NOT NULL DEFAULT 'Received' AFTER message;" 2>/dev/null || true
   $MYSQL_CMD -e "ALTER TABLE tbl_contact_messages ADD COLUMN status_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at;" 2>/dev/null || true
   $MYSQL_CMD -e "CREATE TABLE IF NOT EXISTS tbl_user_wallets (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, provider VARCHAR(32) NOT NULL, account_number VARCHAR(30) NOT NULL, linked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uniq_user_provider (user_id, provider)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;" 2>/dev/null || true
+  $MYSQL_CMD -e "UPDATE tbl_inventoryinfo SET itemCateg = 'Aluminum' WHERE LOWER(itemCateg) LIKE '%stainless%';" 2>/dev/null || true
 fi
 
 # Remove seed SQL from webroot so it cannot be downloaded publicly
