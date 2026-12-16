@@ -107,6 +107,10 @@ function productImagePath(string $name, string $category = ''): string {
     if (strpos($n, 'rib-type') !== false || strpos($n, 'rib type') !== false) return 'Products/rib-type-long-span.jpg';
     if (strpos($n, 'tile-span') !== false || strpos($n, 'tile span') !== false) return 'Products/tile-span.jpg';
     if (strpos($n, 'bended') !== false || strpos($n, 'flashing') !== false) return 'Products/bended-flashing.jpg';
+    if (strpos($n, 'sealant') !== false) return 'Products/sealant.jpg';
+    if (strpos($n, 'tekscrew') !== false || strpos($n, 'screw') !== false) return 'Products/tekscrew.png';
+    if (strpos($n, 'p.e. foam') !== false || strpos($n, 'pe foam') !== false || strpos($n, 'insulation') !== false) return 'Products/pe-foam-insulation.png';
+    if (strpos($n, 'rivet') !== false) return 'Products/blind-rivets.jpg';
     if (strpos($n, 'stainless') !== false) return 'Products/stainless-sheet.jpg';
     if (strpos($n, 'aluminum') !== false || strpos($n, 'h-profile') !== false || strpos($n, 'u clip') !== false) {
         return 'Products/aluminum-profile.jpg';
