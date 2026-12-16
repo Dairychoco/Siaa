@@ -128,10 +128,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_contact'])) {
         }
     } else {
         $digitsOnly = preg_replace('/\D+/', '', $old['phone']);
-        if (strlen($digitsOnly) < 7 || strlen($digitsOnly) > 15) {
-            $errors[] = 'Please enter a valid mobile number (7 to 15 digits, e.g., 0917-123-4567).';
+        if (strlen($digitsOnly) !== 11) {
+            $errors[] = 'Please enter a valid 11-digit mobile number (e.g., 09171234567).';
         } else {
-            $contactValue = $old['phone'];
+            $contactValue = $digitsOnly;
         }
     }
 
@@ -395,7 +395,7 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
 
         <div class="form-field" id="phoneFieldGroup"<?= $old['channel'] === 'email' ? ' hidden' : '' ?>>
           <label for="contactPhone">Your Mobile Number (SMS)</label>
-          <input type="tel" id="contactPhone" name="phone" maxlength="30" placeholder="0917-123-4567" value="<?= e($old['phone']) ?>"<?= $old['channel'] === 'sms' ? ' required' : '' ?>>
+          <input type="tel" id="contactPhone" name="phone" maxlength="11" inputmode="numeric" pattern="[0-9]{11}" placeholder="09171234567" oninput="this.value=this.value.replace(/\D/g,'').slice(0,11)" value="<?= e(substr(preg_replace('/\D+/', '', $old['phone']), 0, 11)) ?>"<?= $old['channel'] === 'sms' ? ' required' : '' ?>>
         </div>
 
         <div class="form-field">

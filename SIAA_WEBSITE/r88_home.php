@@ -97,7 +97,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
     </div>
 
     <div class="home-cards">
-      <a class="home-card roof" href="r88_products.php">
+      <a class="home-card roof" href="r88_products.php?category=Roof">
         <span class="card-number">01 / ROOFING</span>
         <div class="card-icon" aria-hidden="true">⌂</div>
         <span class="card-content">
@@ -107,7 +107,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
         <span class="card-link">BROWSE ROOFING <span>↗</span></span>
       </a>
 
-      <a class="home-card glass" href="r88_products.php">
+      <a class="home-card glass" href="r88_products.php?category=Glass">
         <span class="card-number">02 / GLASS</span>
         <div class="card-icon" aria-hidden="true">◫</div>
         <span class="card-content">
@@ -117,7 +117,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
         <span class="card-link">BROWSE GLASS <span>↗</span></span>
       </a>
 
-      <a class="home-card aluminum" href="r88_products.php">
+      <a class="home-card aluminum" href="r88_products.php?category=Aluminum">
         <span class="card-number">03 / ALUMINUM</span>
         <div class="card-icon" aria-hidden="true">⊞</div>
         <span class="card-content">

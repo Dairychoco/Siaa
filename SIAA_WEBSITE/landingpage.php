@@ -263,7 +263,7 @@ $orderUrl    = 'r88_order.php';
     </div>
 
     <div class="home-cards">
-      <a class="home-card roof" href="<?= landingEsc($productsUrl) ?>">
+      <a class="home-card roof" href="<?= landingEsc($productsUrl) ?>?category=Roof">
         <div class="card-media">
           <img src="pictureSiaa2.jpg" alt="Steel roof trusses against the sky">
           <span class="card-number">01 / ROOFING</span>
@@ -275,7 +275,7 @@ $orderUrl    = 'r88_order.php';
         <span class="card-link">BROWSE ROOFING <span>↗</span></span>
       </a>
 
-      <a class="home-card glass" href="<?= landingEsc($productsUrl) ?>">
+      <a class="home-card glass" href="<?= landingEsc($productsUrl) ?>?category=Glass">
         <div class="card-media">
           <img src="pictureSiaa.jpg" alt="Black aluminum-framed awning windows with glass panes">
           <span class="card-number">02 / GLASS</span>
@@ -287,7 +287,7 @@ $orderUrl    = 'r88_order.php';
         <span class="card-link">BROWSE GLASS <span>↗</span></span>
       </a>
 
-      <a class="home-card aluminum" href="<?= landingEsc($productsUrl) ?>">
+      <a class="home-card aluminum" href="<?= landingEsc($productsUrl) ?>?category=Aluminum">
         <div class="card-media">
           <img src="pictureSiaa3.jpg" alt="Building facade with aluminum frames and railings">
           <span class="card-number">03 / ALUMINUM</span>

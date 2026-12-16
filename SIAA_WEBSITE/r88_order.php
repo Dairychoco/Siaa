@@ -149,8 +149,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             $orderErrors[] = "Please enter a valid email address.";
         }
         $phoneDigits = preg_replace('/\D+/', '', $orderOld['contactPhone']);
-        if (strlen($phoneDigits) < 7 || strlen($phoneDigits) > 15) {
-            $orderErrors[] = "Please enter a valid contact number (7 to 15 digits).";
+        if (strlen($phoneDigits) !== 11) {
+            $orderErrors[] = "Please enter a valid 11-digit mobile number (e.g., 09171234567).";
+        } else {
+            $orderOld['contactPhone'] = $phoneDigits;
         }
         if (mb_strlen($orderOld['deliveryAddress']) < 8 || mb_strlen($orderOld['deliveryAddress']) > 400) {
             $orderErrors[] = "Please enter your complete delivery address (at least 8 characters).";
@@ -666,7 +668,7 @@ foreach ($orderCategories as $category => $groups) {
               </div>
               <div class="checkout-field">
                 <label for="orderPhoneInput">Contact Number</label>
-                <input type="tel" id="orderPhoneInput" name="contactPhone" required maxlength="30" placeholder="0917-123-4567" value="<?= e($orderOld['contactPhone']) ?>">
+                <input type="tel" id="orderPhoneInput" name="contactPhone" required maxlength="11" inputmode="numeric" pattern="[0-9]{11}" placeholder="09171234567" oninput="this.value=this.value.replace(/\D/g,'').slice(0,11)" value="<?= e(substr(preg_replace('/\D+/', '', $orderOld['contactPhone']), 0, 11)) ?>">
               </div>
             </div>
 

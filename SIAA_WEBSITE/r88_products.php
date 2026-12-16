@@ -2,6 +2,15 @@
 require_once __DIR__ . '/r88_bootstrap.php';
 
 $productsByCategory = ['Roof' => [], 'Glass' => [], 'Aluminum' => [], 'Stainless' => []];
+$rawCatParam = strtolower(trim((string)($_GET['category'] ?? '')));
+$catParamMap = [
+    'roof'      => 'Roof',
+    'roofing'   => 'Roof',
+    'glass'     => 'Glass',
+    'aluminum'  => 'Aluminum',
+    'stainless' => 'Stainless',
+];
+$initialCat = $catParamMap[$rawCatParam] ?? 'All';
 if ($pdo) {
     try {
         $rows = $pdo->query(
@@ -73,11 +82,11 @@ $swatches = [
   </div>
 
   <div class="category-tabs" role="tablist">
-    <button type="button" class="active" data-cat="All">All Materials</button>
-    <button type="button" data-cat="Roof">Roofing</button>
-    <button type="button" data-cat="Glass">Glass &amp; Polycarbonate</button>
-    <button type="button" data-cat="Aluminum">Aluminum</button>
-    <button type="button" data-cat="Stainless">Stainless</button>
+    <button type="button" class="<?= $initialCat === 'All' ? 'active' : '' ?>" data-cat="All">All Materials</button>
+    <button type="button" class="<?= $initialCat === 'Roof' ? 'active' : '' ?>" data-cat="Roof">Roofing</button>
+    <button type="button" class="<?= $initialCat === 'Glass' ? 'active' : '' ?>" data-cat="Glass">Glass &amp; Polycarbonate</button>
+    <button type="button" class="<?= $initialCat === 'Aluminum' ? 'active' : '' ?>" data-cat="Aluminum">Aluminum</button>
+    <button type="button" class="<?= $initialCat === 'Stainless' ? 'active' : '' ?>" data-cat="Stainless">Stainless</button>
   </div>
 
   <?php
@@ -141,7 +150,7 @@ $swatches = [
   const panels = document.querySelectorAll('.category');
   const search = document.getElementById('productSearch');
   const empty  = document.getElementById('emptyNotice');
-  let activeCat = 'All';
+  let activeCat = <?= json_encode($initialCat) ?>;
 
   function filterProducts() {
     const q = (search.value || '').trim().toLowerCase();
@@ -176,6 +185,7 @@ $swatches = [
   });
 
   if (search) search.addEventListener('input', filterProducts);
+  filterProducts();
 })();
 </script>
 <?php require __DIR__ . '/auth_modal.php'; ?>

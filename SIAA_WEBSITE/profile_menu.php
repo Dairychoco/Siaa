@@ -376,7 +376,7 @@ $ttStatuses = [
 
           <div class="pm-field" style="margin-bottom:0;">
             <label for="pmEditPhone">Mobile Number <span class="pm-opt">(optional — for SMS order alerts)</span></label>
-            <input type="tel" id="pmEditPhone" name="phone" value="<?= $pmEsc($pmPhone) ?>" placeholder="0917-123-4567" maxlength="30">
+            <input type="tel" id="pmEditPhone" name="phone" value="<?= $pmEsc(substr(preg_replace('/\D+/', '', $pmPhone), 0, 11)) ?>" placeholder="09171234567" maxlength="11" inputmode="numeric" pattern="[0-9]{11}" oninput="this.value=this.value.replace(/\D/g,'').slice(0,11)">
           </div>
         </div>
 
