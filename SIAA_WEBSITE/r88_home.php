@@ -41,7 +41,7 @@ require_once __DIR__ . '/r88_bootstrap.php';
 <main class="home-page">
   <section class="hero">
     <div class="hero-image" aria-hidden="true">
-      <div class="hero-slide slide-roof"></div>
+      <div class="hero-slide slide-roof is-active"></div>
       <div class="hero-slide slide-glass"></div>
       <div class="hero-slide slide-aluminum"></div>
     </div>
@@ -64,8 +64,33 @@ require_once __DIR__ . '/r88_bootstrap.php';
         </div>
       </div>
     </div>
+    <div class="hero-dots" aria-label="Hero background slides">
+      <button type="button" class="hero-dot is-active" data-slide="0" aria-label="Roofing Systems"></button>
+      <button type="button" class="hero-dot" data-slide="1" aria-label="Architectural Glass"></button>
+      <button type="button" class="hero-dot" data-slide="2" aria-label="Aluminum Profiles"></button>
+    </div>
     <span class="hero-side-label" aria-hidden="true">ARCHITECTURAL SUPPLY · EST. R88</span>
   </section>
+  <script>
+    (function () {
+      const slides = document.querySelectorAll('.hero .hero-slide');
+      const dots = document.querySelectorAll('.hero .hero-dot');
+      if (slides.length < 2) return;
+      let idx = 0;
+      let timer = null;
+      function show(i) {
+        idx = (i + slides.length) % slides.length;
+        slides.forEach((s, n) => s.classList.toggle('is-active', n === idx));
+        dots.forEach((d, n) => d.classList.toggle('is-active', n === idx));
+      }
+      function start() {
+        clearInterval(timer);
+        timer = setInterval(() => show(idx + 1), 6000);
+      }
+      dots.forEach((d, n) => d.addEventListener('click', () => { show(n); start(); }));
+      start();
+    })();
+  </script>
 
   <section class="intro-strip" aria-label="Service highlights">
     <div>

@@ -243,8 +243,10 @@ button {
 .hero-image {
   position: absolute;
   inset: 0;
+  z-index: 0;
+  isolation: isolate;
   overflow: hidden;
-  background: var(--ink) url("pictureSiaa2.jpg") center 54%/cover;
+  background: var(--ink);
 }
 
 .hero-image::after {
@@ -252,71 +254,84 @@ button {
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: linear-gradient(90deg, rgba(23, 27, 30, 0.96) 0%, rgba(23, 27, 30, 0.84) 42%, rgba(23, 27, 30, 0.34) 100%);
+  background: linear-gradient(90deg, rgba(23, 27, 30, 0.82) 0%, rgba(23, 27, 30, 0.56) 48%, rgba(23, 27, 30, 0.2) 100%);
   pointer-events: none;
 }
 
 .hero-slide {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background-size: cover;
-  background-position: center 54%;
+  background-position: center 50%;
   opacity: 0;
   transform: scale(1.02);
-  animation: r88HeroSlideshow 21s infinite ease-in-out;
+  transition: opacity 1.5s ease-in-out, transform 7s ease-out;
   will-change: opacity, transform;
+}
+
+.hero-slide.is-active {
+  opacity: 1;
+  transform: scale(1.07);
 }
 
 .hero-slide.slide-roof {
   background-image: url("pictureSiaa2.jpg");
-  animation-delay: 0s;
 }
 
 .hero-slide.slide-glass {
   background-image: url("pictureSiaa.jpg");
-  animation-delay: 7s;
 }
 
 .hero-slide.slide-aluminum {
   background-image: url("pictureSiaa3.jpg");
-  animation-delay: 14s;
 }
 
-@keyframes r88HeroSlideshow {
-  0% {
-    opacity: 0;
-    transform: scale(1.02);
-  }
-  8% {
-    opacity: 1;
-  }
-  33% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-  42% {
-    opacity: 0;
-    transform: scale(1.1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.02);
-  }
+.hero-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: transform 0.25s, background 0.25s;
+}
+
+.hero-dot:hover {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.hero-dot.is-active {
+  background: var(--white);
+  transform: scale(1.25);
+  box-shadow: 0 0 0 3px rgba(214, 163, 77, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-slide {
-    animation: none;
-  }
-  .hero-slide.slide-roof {
-    opacity: 1;
+    transition: opacity 0.3s ease;
+    transform: none !important;
   }
 }
 
 .hero-grid {
   position: absolute;
   inset: 0;
-  opacity: 0.12;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.1;
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px);
@@ -326,9 +341,10 @@ button {
 
 .hero-copy {
   position: relative;
-  z-index: 3;
+  z-index: 5;
   width: min(790px, 78%);
   padding: 88px clamp(24px, 9vw, 145px) 96px;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
 }
 
 .eyebrow,
