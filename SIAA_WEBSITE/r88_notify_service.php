@@ -128,6 +128,21 @@ function r88VerifyCode(PDO $pdo, int $userId, string $code, string $purpose = 'p
     return false;
 }
 
+function r88AdminSmsNumber(PDO $pdo): string {
+    $envPhone = trim((string)(getenv('R88_ADMIN_PHONE') ?: ''));
+    if ($envPhone !== '') {
+        return preg_replace('/\D+/', '', $envPhone);
+    }
+    try {
+        $st = $pdo->query("SELECT phone FROM users WHERE role = 'admin' AND phone IS NOT NULL AND TRIM(phone) <> '' ORDER BY id ASC LIMIT 1");
+        $admPhone = trim((string)$st->fetchColumn());
+        if ($admPhone !== '') {
+            return preg_replace('/\D+/', '', $admPhone);
+        }
+    } catch (PDOException $e) {}
+    return '09209470691';
+}
+
 function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'placed'): array {
     $stmt = $pdo->prepare(
         "SELECT id, orderID, orderName, email, orderDetails, `date`, orderStatus, paymentMethod, orderTotal, notifyChannel, contactPhone, trackToken
@@ -258,6 +273,38 @@ function r88NotifyOrderEvent(PDO $pdo, int $orderDbId, string $eventType = 'plac
         )->execute([$orderDbId, $channel, $recipient, $subject, $body, $trackUrl, $providerStatus]);
     } catch (PDOException $e) {}
 
+    // Dual-end SMS: also send order alert to R88 Trading receiver mobile number when an SMS order is placed
+    if ($channel === 'sms' && $eventType === 'placed') {
+        $adminPhone = r88AdminSmsNumber($pdo);
+        if ($adminPhone !== '' && $adminPhone !== preg_replace('/\D+/', '', $recipient)) {
+            $admSubject = "R88 Admin | New Order {$ord['orderID']}";
+            $admBody    = "{$admSubject}\nCustomer: {$ord['orderName']} ({$recipient})\n"
+                        . "Items: " . implode(', ', $cleanItemNames) . "\n"
+                        . "Total: {$totalStr} ({$payMethod})\n"
+                        . ($address !== '' ? "Address: {$address}\n" : '')
+                        . "Time: {$nowFmt}";
+            $admRes = r88CallRailway('/api/notify', [
+                'event'     => 'admin_alert',
+                'channel'   => 'sms',
+                'to'        => $adminPhone,
+                'orderID'   => (string)$ord['orderID'],
+                'customer'  => (string)$ord['orderName'],
+                'status'    => $statusLbl,
+                'timestamp' => $nowFmt,
+                'subject'   => $admSubject,
+                'message'   => $admBody,
+            ]);
+            $admDelivered = !empty($admRes['ok']) && !empty($admRes['response']['delivered']);
+            $admStatus    = $admDelivered ? ('railway_' . ($admRes['response']['provider'] ?? 'sent')) : (!empty($admRes['ok']) ? 'railway_logged' : 'local_logged');
+            try {
+                $pdo->prepare(
+                    "INSERT INTO tbl_notification_dispatch (order_id, channel, recipient, subject, body, tracker_url, provider_status)
+                     VALUES (?, 'sms', ?, ?, ?, ?, ?)"
+                )->execute([$orderDbId, $adminPhone, $admSubject, $admBody, $trackUrl, $admStatus]);
+            } catch (PDOException $e) {}
+        }
+    }
+
     return [
         'ok'         => true,
         'channel'    => $channel,
@@ -324,14 +371,56 @@ function r88NotifyInquiryEvent(PDO $pdo, int $inqId, string $eventType = 'submit
         )->execute([$channel, $recipient, $subject, $body, $providerStatus]);
     } catch (PDOException $e) {}
 
+    // Dual-end SMS: also send full inquiry details to R88 Trading receiver mobile number
+    $receiverPhone     = '';
+    $receiverDelivered = false;
+    $receiverStatus    = '';
+    if ($channel === 'sms' && $eventType === 'submitted') {
+        $receiverPhone = r88AdminSmsNumber($pdo);
+        if ($receiverPhone !== '') {
+            $admSubject = "[R88 Trading] New SMS Inquiry {$ref}";
+            $admBody    = "R88 Trading | New Inquiry {$ref}\n"
+                        . "From: {$sender} ({$recipient})\n"
+                        . "Topic: {$topic}\n"
+                        . "Message: {$inqMsg}\n"
+                        . "Time: {$nowFmt}";
+            $admRes = r88CallRailway('/api/inquiry', [
+                'event'          => 'admin_alert',
+                'channel'        => 'sms',
+                'to'             => $receiverPhone,
+                'ref'            => $ref,
+                'senderName'     => $sender,
+                'topic'          => $topic,
+                'inquiryMessage' => $inqMsg,
+                'status'         => $status,
+                'timestamp'      => $nowFmt,
+                'subject'        => $admSubject,
+                'message'        => $admBody,
+            ]);
+            $receiverDelivered = !empty($admRes['ok']) && !empty($admRes['response']['delivered']);
+            $receiverStatus    = $receiverDelivered
+                ? ('railway_' . ($admRes['response']['provider'] ?? 'sent'))
+                : (!empty($admRes['ok']) ? 'railway_logged' : 'local_logged');
+            try {
+                $pdo->prepare(
+                    "INSERT INTO tbl_notification_dispatch (order_id, channel, recipient, subject, body, tracker_url, provider_status)
+                     VALUES (NULL, 'sms', ?, ?, ?, NULL, ?)"
+                )->execute([$receiverPhone, $admSubject, $admBody, $receiverStatus]);
+            } catch (PDOException $e) {}
+        }
+    }
+
     return [
-        'ok'        => true,
-        'delivered' => $delivered,
-        'channel'   => $channel,
-        'recipient' => $recipient,
-        'ref'       => $ref,
-        'status'    => $status,
-        'provider'  => $providerStatus,
-        'sentAt'    => $nowFmt,
+        'ok'                => true,
+        'delivered'         => $delivered,
+        'channel'           => $channel,
+        'recipient'         => $recipient,
+        'receiverPhone'     => $receiverPhone,
+        'receiverDelivered' => $receiverDelivered,
+        'receiverProvider'  => $receiverStatus,
+        'ref'               => $ref,
+        'status'            => $status,
+        'provider'          => $providerStatus,
+        'sentAt'            => $nowFmt,
     ];
 }

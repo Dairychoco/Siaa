@@ -94,8 +94,30 @@ function normalizePhPhone(raw) {
 
 async function sendSms({ to, message }) {
   const normalized = normalizePhPhone(to);
+  const plusE164   = '+' + normalized;
 
-  // 1) Semaphore PH
+  // 1) TextBee (FREE Android SMS Gateway — uses your own Android phone SIM)
+  if (process.env.TEXTBEE_API_KEY && process.env.TEXTBEE_DEVICE_ID) {
+    const resp = await fetch(
+      `https://api.textbee.dev/api/v1/gateway/devices/${encodeURIComponent(process.env.TEXTBEE_DEVICE_ID)}/send-sms`,
+      {
+        method: 'POST',
+        headers: {
+          'x-api-key': process.env.TEXTBEE_API_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          recipients: [plusE164],
+          message,
+        }),
+      }
+    );
+    const data = await resp.text();
+    if (!resp.ok) throw new Error(`TextBee HTTP ${resp.status}: ${data}`);
+    return { delivered: true, provider: 'textbee' };
+  }
+
+  // 2) Semaphore PH
   if (process.env.SEMAPHORE_API_KEY) {
     const params = new URLSearchParams({
       apikey: process.env.SEMAPHORE_API_KEY,
@@ -115,7 +137,7 @@ async function sendSms({ to, message }) {
     return { delivered: true, provider: 'semaphore' };
   }
 
-  // 2) PhilSMS (alternative PH SMS gateway)
+  // 3) PhilSMS (PH SMS gateway)
   if (process.env.PHILSMS_API_TOKEN) {
     const resp = await fetch('https://app.philsms.com/api/v3/sms/send', {
       method: 'POST',
@@ -136,7 +158,23 @@ async function sendSms({ to, message }) {
     return { delivered: true, provider: 'philsms' };
   }
 
-  console.log('[SMS LOG - Configure SEMAPHORE_API_KEY or PHILSMS_API_TOKEN on Railway]', { to: normalized, message });
+  // 4) IprogSMS (PH SMS gateway)
+  if (process.env.IPROGSMS_API_TOKEN) {
+    const resp = await fetch('https://sms.iprogtech.com/api/v1/sms_messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        api_token: process.env.IPROGSMS_API_TOKEN,
+        phone_number: normalized,
+        message,
+      }),
+    });
+    const data = await resp.text();
+    if (!resp.ok) throw new Error(`IprogSMS HTTP ${resp.status}: ${data}`);
+    return { delivered: true, provider: 'iprogsms' };
+  }
+
+  console.log('[SMS LOG - Configure TEXTBEE_*, SEMAPHORE_API_KEY, PHILSMS_API_TOKEN, or IPROGSMS_API_TOKEN on Railway]', { to: normalized, message });
   return { delivered: false, provider: 'not_configured' };
 }
 

@@ -190,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_contact'])) {
                 ]);
                 $newInqId = (int)$pdo->lastInsertId();
                 $refNo    = sprintf('INQ-%04d', $newInqId);
-                r88NotifyInquiryEvent($pdo, $newInqId, 'submitted');
+                $inqDispatch = r88NotifyInquiryEvent($pdo, $newInqId, 'submitted');
             } catch (PDOException $e) {
                 $errors[] = 'Could not save your message right now. Please try again later.';
             }
@@ -210,11 +210,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_contact'])) {
             }
 
             $_SESSION['contact_success'] = [
-                'ref'       => $refNo,
-                'channel'   => $old['channel'],
-                'recipient' => $contactValue,
-                'topic'     => $old['topic'],
-                'sentAt'    => date('M j, Y') . ' | ' . date('g:i A') . ' PHT',
+                'ref'           => $refNo,
+                'channel'       => $old['channel'],
+                'recipient'     => $contactValue,
+                'receiverPhone' => (string)($inqDispatch['receiverPhone'] ?? ''),
+                'delivered'     => !empty($inqDispatch['delivered']),
+                'topic'         => $old['topic'],
+                'sentAt'        => date('M j, Y') . ' | ' . date('g:i A') . ' PHT',
             ];
             header('Location: r88_contact.php?sent=1');
             exit;
@@ -324,7 +326,10 @@ $cooldownRemaining = getRemainingCooldown($pdo, $clientIp, $now);
             <strong><?= $successFlash['channel'] === 'sms' ? 'SMS' : 'Email' ?></strong>.
           </div>
           <div style="font-size:12px;line-height:1.6;padding-top:6px;border-top:1px solid rgba(31,110,67,.2);">
-            <div><strong>Recipient:</strong> <?= e($successFlash['recipient'] ?? '') ?></div>
+            <div><strong>Sender <?= $successFlash['channel'] === 'sms' ? 'Mobile' : 'Email' ?>:</strong> <?= e($successFlash['recipient'] ?? '') ?></div>
+            <?php if ($successFlash['channel'] === 'sms' && !empty($successFlash['receiverPhone'])): ?>
+              <div><strong>Receiver (R88 Trading):</strong> <?= e($successFlash['receiverPhone']) ?></div>
+            <?php endif; ?>
             <div><strong>Topic:</strong> <?= e($successFlash['topic'] ?? 'General Inquiry') ?> &middot; <strong>Status:</strong> Received</div>
             <?php if (!empty($successFlash['sentAt'])): ?>
               <div><strong>Logged:</strong> <?= e($successFlash['sentAt']) ?></div>
